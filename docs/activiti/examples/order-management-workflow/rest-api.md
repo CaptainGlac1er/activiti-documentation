@@ -19,6 +19,7 @@ The Order Management Workflow exposes RESTful endpoints for process initiation, 
 | `/api/tasks` | GET | List available tasks |
 | `/api/tasks/{taskId}` | GET | Get task details |
 | `/api/tasks/{taskId}/complete` | POST | Complete a task |
+| `/api/messages/receive` | POST | Send a message to a running process instance |
 
 **Base URL:** `http://localhost:8080` (default)
 
@@ -193,6 +194,9 @@ GET /api/orders/{orderId}
 ### Response
 
 **Success (200 OK):**
+
+The controller returns the matching `ProcessInstance`:
+
 ```json
 {
   "id": "1234567890abcdef",
@@ -201,14 +205,7 @@ GET /api/orders/{orderId}
   "businessKey": "ORD-2024-001",
   "status": "RUNNING",
   "startDate": "2024-01-15T10:30:00Z",
-  "endDate": null,
-  "variables": {
-    "orderId": "ORD-2024-001",
-    "customerName": "John Doe",
-    "orderStatus": "IN_PROGRESS",
-    "paymentStatus": "PAID",
-    "inventoryStatus": "RESERVED"
-  }
+  "completedDate": null
 }
 ```
 
@@ -220,13 +217,16 @@ GET /api/orders/{orderId}
 | `businessKey` | String | Business key (order ID) |
 | `status` | String | Process status |
 | `startDate` | DateTime | Process start time |
-| `endDate` | DateTime | Process end time (null if running) |
-| `variables` | Object | Current process variables |
+| `completedDate` | DateTime | Process completion time (null if running) |
+
+> **Note:** the `ProcessInstance` model does not include process variables. To read them, issue a separate variables query for the instance (e.g. `ProcessRuntime.variables(...)`).
 
 **Process Statuses:**
+- `CREATED` - Process instance created but not yet started
 - `RUNNING` - Process is active
+- `SUSPENDED` - Process is suspended
+- `CANCELLED` - Process ended abnormally
 - `COMPLETED` - Process finished successfully
-- `TERMINATED` - Process ended abnormally
 
 ### cURL Example
 

@@ -16,7 +16,7 @@ The entry point is a single script:
 ./scripts/local-install.sh -n my-env
 ```
 
-It configures the cluster connection, validates the Keycloak client secret, ensures reliable Docker image tags, runs the Helm deployment, points the identity adapter at your Keycloak instance, writes `/etc/hosts` entries, and generates a `.env` file for the Playwright acceptance tests.
+It configures the cluster connection, ensures reliable Docker image tags, runs the Helm deployment, writes `/etc/hosts` entries, resolves the Keycloak client secret (reading it back from the cluster when you have not supplied one), and generates a `.env` file for the Playwright acceptance tests.
 
 ## Prerequisites
 
@@ -93,25 +93,23 @@ kubectl config use-context your-context
 
 ```mermaid
 flowchart TD
-    A[Parse arguments and validate<br/>-n required, broker, partitioned, destinations] --> B{kubectl connected?<br/>kubectl cluster-info}
+    A[Parse arguments and validate<br/>-n required, broker, partitioning, destinations] --> B{kubectl connected?<br/>kubectl cluster-info}
     B -->|yes| C[Auto-detect cluster name<br/>or use -c value]
     B -->|no| D{rancher CLI available?}
     D -->|yes| E[scripts/fix-kubectl-config.sh<br/>kubeconfig from Rancher]
     D -->|no| F[Fail: configure kubectl manually]
-    C --> G[Keycloak client secret<br/>from KEYCLOAK_CLIENT_SECRET or prompt]
-    E --> G
-    G --> H[Validate secret with client-credentials<br/>token request]
-    H --> I[Check prerequisites<br/>kubectl, helm, yq, python3, git]
-    I --> J{local-values.yaml exists?}
+    C --> I[Check prerequisites<br/>kubectl, helm, yq, python3, git]
+    E --> I
+    I --> J{local-values.local.yaml exists?}
     J -->|yes| K[Use pinned image tags]
-    J -->|no| L[scripts/resolve-docker-images.sh<br/>create local-values.yaml]
+    J -->|no| L[scripts/resolve-docker-images.sh<br/>create local-values.local.yaml]
     K --> M[Generate environment variables<br/>PREVIEW_NAME, hosts, VERSION]
     L --> M
     M --> N[Delete existing namespace<br/>kubectl delete ns, ignore errors]
-    N --> O[make install<br/>helm upgrade --install --atomic --wait<br/>timeout 8m]
-    O --> P[Wait for identity adapter<br/>patch Keycloak secret and env<br/>rollout restart]
-    P --> Q[Append /etc/hosts entries<br/>gateway and identity host to 127.0.0.1]
-    Q --> R[Write .env for Playwright tests]
+    N --> O[make install<br/>helm upgrade --install --atomic --wait<br/>timeout 15m]
+    O --> Q[Append /etc/hosts entries<br/>gateway and identity host to 127.0.0.1]
+    Q --> P[Resolve Keycloak client secret<br/>KEYCLOAK_CLIENT_SECRET env, or read the<br/>activiti-keycloak-client secret from the cluster]
+    P --> R[Write .env for Playwright tests]
 ```
 
 ### Script options
@@ -121,9 +119,11 @@ flowchart TD
 | `-n, --name <name>` | Environment name, used in the namespace and hostnames. Required. | - |
 | `-c, --cluster <name>` | Cluster name; used to build gateway domains. | Auto-detected from the kubectl context |
 | `-b, --broker <broker>` | Messaging broker: `rabbitmq` or `kafka`. | `rabbitmq` |
-| `-pt, --partitioned <bool>` | Partitioned messaging variant: `true` or `false`. | `false` |
-| `-d, --destinations <type>` | Messaging destinations variant: `default` or `override`. | `default` |
-| `-v, --version <version>` | Version to deploy. | Tag from `local-values.yaml`, or `0.0.1-<name>-SNAPSHOT` without local images |
+| `-p, --partitioning <mode>` | Partitioning mode: `partitioned`, `non-partitioned`, or `prefix`. | `non-partitioned` |
+| `-pt, --partitioned <bool>` | Legacy partitioned flag: `true` or `false`. Superseded by `-p`. | `false` |
+| `-d, --destinations <mode>` | Destinations mode: `default`, `override`, or `pdb`. | `default` |
+| `--destinations-option <opt>` | Destinations option: `default-destinations`, `override-destinations`, or `pdb` (same spelling as CI). | - |
+| `-v, --version <version>` | Version to deploy. | Tag from `local-values.local.yaml`, or `0.0.1-<name>-SNAPSHOT` without local images |
 | `--no-local-images` | Skip `local-values.yaml` and use the generated image versions. | Off |
 | `--dry-run` | Print the commands without executing them. | Off |
 | `-h, --help` | Show help. | - |
@@ -135,7 +135,10 @@ Examples:
 ./scripts/local-install.sh -n michal-test
 
 # Kafka, partitioned messaging, override destinations
-./scripts/local-install.sh -n feature-xyz -b kafka -pt true -d override
+./scripts/local-install.sh -n feature-xyz -b kafka -p partitioned -d override
+
+# RabbitMQ with pod disruption budgets enabled
+./scripts/local-install.sh -n rabbit-pdb -d pdb
 
 # Custom cluster and version
 ./scripts/local-install.sh -n my-env -c activiti-community -v 1.2.3-SNAPSHOT
@@ -152,49 +155,52 @@ The namespace follows this pattern:
 pr-{environment-name}-{broker}-{partitioned}-{destinations}
 ```
 
-where the broker contributes `rabbit` for `rabbitmq` or `kafka`, the partitioned flag contributes `p` (true) or `n` (false), and the destinations choice contributes `o` (override) or `d` (default). Examples:
+where the broker contributes `rabbit` for `rabbitmq` or `kafka` for `kafka`, the partitioning mode contributes `p` (for `partitioned` **and** `prefix`) or `n` (for `non-partitioned`), and the destinations choice contributes `d` (default), `o` (override), or `p` (pdb). Examples:
 
 - `pr-michal-test-rabbit-n-d` (RabbitMQ, non-partitioned, default destinations)
 - `pr-feature-xyz-kafka-p-o` (Kafka, partitioned, override destinations)
+- `pr-rabbit-prefix-rabbit-p-d` (prefix partitioning — note it shares the `p` character with `partitioned`)
 
 The script deletes any existing namespace with that name before deploying, so re-running the command for the same environment name is idempotent.
 
 ## Keycloak configuration
 
-The platform authenticates against a Keycloak instance at `https://<cluster>.envalfresco.com/auth` using the `alfresco` realm and the `activiti-keycloak` client. Before deploying, the script:
+The preview stack bundles its own Keycloak in the preview namespace. The realm and client default to `activiti` / `activiti` (override with the `KEYCLOAK_REALM` and `KEYCLOAK_CLIENT_ID` environment variables), and Helm generates a random client secret stored in the `activiti-keycloak-client` Kubernetes secret. The Keycloak admin username and password live in the `keycloak-admin-credentials` secret in the same namespace as the Keycloak pod.
 
-1. Takes the client secret from the `KEYCLOAK_CLIENT_SECRET` environment variable, or prompts for it interactively. You can copy the secret from the Keycloak admin console at `https://<cluster>.envalfresco.com/auth/admin/master/console/#/alfresco/clients` (client `activiti-keycloak`, Credentials tab).
-2. Validates it with a client-credentials token request and aborts if the secret is rejected.
+The client secret is optional for the script:
 
-After the Helm install completes, the script patches the `activiti-keycloak-client` secret with the provided secret, sets the `ACT_KEYCLOAK_URL` and `ACT_KEYCLOAK_REALM` environment variables on the runtime bundle, query, connector, and identity adapter deployments, and restarts the identity adapter.
+- If you set `KEYCLOAK_CLIENT_SECRET` in the environment, that value is used as-is.
+- Otherwise, after the Helm install the script reads the generated secret back from the `activiti-keycloak-client` secret in the preview namespace and writes it into the generated `.env`.
 
-## Image tags: local-values.yaml
+There is no post-install patching of the service deployments — the bundled stack is configured entirely through Helm values. For local tooling and the acceptance tests, the token endpoint is `https://identity-<PREVIEW_NAME>.<GLOBAL_GATEWAY_DOMAIN>/auth/realms/activiti/protocol/openid-connect/token`.
 
-By default the deployment uses the image tags pinned in `local-values.yaml` at the repository root, so local deployments do not depend on PR-specific images that may not exist. The file overrides the tag for each service image:
+## Image tags: local-values.local.yaml
+
+By default the deployment uses the image tags pinned in `local-values.local.yaml` at the repository root (gitignored), so local deployments do not depend on PR-specific images that may not exist. The file overrides the tag for each service image:
 
 ```yaml
 runtime-bundle:
   image:
-    tag: "9.0.0"
+    tag: "9.1.0-alpha.47"
     pullPolicy: IfNotPresent
 
 activiti-cloud-query:
   image:
-    tag: "9.0.0"
+    tag: "9.1.0-alpha.47"
     pullPolicy: IfNotPresent
 
 activiti-cloud-connector:
   image:
-    tag: "9.0.0"
+    tag: "9.1.0-alpha.47"
     pullPolicy: IfNotPresent
 
 activiti-cloud-identity-adapter:
   image:
-    tag: "9.0.0"
+    tag: "9.1.0-alpha.47"
     pullPolicy: IfNotPresent
 ```
 
-If the file is missing, the script creates it by running `scripts/resolve-docker-images.sh`. Pass `--no-local-images` to skip this file entirely and let the chart use its generated image versions; in that case the script generates a version of the form `0.0.1-<name>-SNAPSHOT` unless you pass `-v`.
+A tracked `local-values.example.yaml` at the repository root shows the same format — copy it if you want to pin your own tags. If no override file exists, the script creates `local-values.local.yaml` by running `scripts/resolve-docker-images.sh`, which discovers the published image tags (so the exact tag values above change over time; the legacy `local-values.yaml` name is still supported). Pass `--no-local-images` to skip this file entirely and let the chart use its generated image versions; in that case the script generates a version of the form `0.0.1-<name>-SNAPSHOT` unless you pass `-v`.
 
 ## What the Makefile does
 
@@ -216,10 +222,10 @@ helm upgrade ${PREVIEW_NAME} . \
   --create-namespace \
   --atomic \
   --wait \
-  --timeout 8m
+  --timeout $(or $(HELM_INSTALL_TIMEOUT),15m)
 ```
 
-The three messaging values files select the broker type, the partitioned variant, and the destinations variant. The last `--values` is the (conditional) local image-override file — the install script passes the repo's `local-values.yaml` as an absolute path; the Makefile only adds it when `LOCAL_VALUES_FILE` is set. `--atomic` rolls back automatically if the install fails.
+The three messaging values files select the broker type, the partitioning variant, and the destinations variant. The script also passes `scripts/ci/preview-values/pushed-counts.yaml` as an extra values file. The last `--values` is the (conditional) local image-override file — the install script passes the repo's `local-values.local.yaml` (or the legacy `local-values.yaml`) as an absolute path; the Makefile only adds it when `LOCAL_VALUES_FILE` is set. `--atomic` rolls back automatically if the install fails; the default 15-minute timeout can be overridden with `HELM_INSTALL_TIMEOUT`.
 
 ## Local access
 
@@ -238,8 +244,10 @@ Replace `pr-my-env-rabbit-n-d` with your `PREVIEW_NAME` and `activiti` with your
 
 ### 2. Start port forwarding
 
+The Playwright suite starts port forwarding automatically. To do it manually:
+
 ```bash
-kubectl port-forward svc/ingress-nginx-controller 8080:80 -n default
+kubectl port-forward -n traefik svc/traefik 8080:80
 ```
 
 ### 3. Call the API
@@ -248,9 +256,9 @@ The API is then available at `http://gateway-pr-my-env-rabbit-n-d.activiti.enval
 
 ## Generated files
 
-### local-values.yaml
+### local-values.local.yaml
 
-- Created at the repository root if missing.
+- Created at the repository root if missing (gitignored); the legacy name `local-values.yaml` is still honored.
 - Pins working image tags so local deployments are reliable.
 
 ### .env for Playwright tests
@@ -269,20 +277,20 @@ Written to `activiti-cloud-acceptance-tests-playwright/.env`:
 | `GATEWAY_URL` | `http://gateway-<PREVIEW_NAME>.<GLOBAL_GATEWAY_DOMAIN>:8080` |
 | `SSO_PROTOCOL` | `http` |
 | `IDENTITY_HOST` | `identity-<PREVIEW_NAME>.<GLOBAL_GATEWAY_DOMAIN>:8080` |
-| `SSO_HOST` | Keycloak token endpoint URL |
-| `REALM` / `KEYCLOAK_REALM` | `alfresco` |
-| `KEYCLOAK_CLIENT_ID` | `activiti-keycloak` |
-| `KEYCLOAK_CLIENT_SECRET` | The secret you provided |
+| `SSO_HOST` | `https://identity-<PREVIEW_NAME>.<GLOBAL_GATEWAY_DOMAIN>/auth/realms/activiti/protocol/openid-connect/token` |
+| `REALM` / `KEYCLOAK_REALM` | `activiti` (or your `KEYCLOAK_REALM` override) |
+| `KEYCLOAK_CLIENT_ID` | `activiti` (or your `KEYCLOAK_CLIENT_ID` override) |
+| `KEYCLOAK_CLIENT_SECRET` | Your `KEYCLOAK_CLIENT_SECRET` value, or the secret read from the cluster's `activiti-keycloak-client` secret |
 | `ACTIVITI_CLOUD_APPLICATION_NAME` | `default-app` |
 
-User credentials are not written into the generated file. Configure them in a separate `.env.local` file using variables such as `TESTUSER_USERNAME`, `TESTUSER_PASSWORD`, `HRUSER_USERNAME`, and `HRUSER_PASSWORD`.
+The file ends with commented-out credential placeholders (`HRUSER_*`, `HRADMIN_*`, `TESTUSER_*`, `TESTADMIN_*`, and others). Uncomment and populate the `*_USERNAME` / `*_PASSWORD` entries the tests need — values can be copied from your root `.env` or another secure local source.
 
 ## Running acceptance tests
 
-With the `/etc/hosts` entries and port forwarding in place:
+With the `/etc/hosts` entries in place, apply the cluster prerequisites once, then run the suite from the repository root (the Playwright runner starts port forwarding itself):
 
 ```bash
-cd activiti-cloud-acceptance-tests-playwright
+npm run cluster:prereqs   # or: npm run test:setup
 npm test
 ```
 
@@ -292,8 +300,10 @@ Variables you set:
 
 | Variable | Purpose |
 |----------|---------|
-| `KEYCLOAK_CLIENT_SECRET` | Skip the interactive prompt for the Keycloak client secret |
+| `KEYCLOAK_CLIENT_SECRET` | Optional. If unset, the script reads the generated secret from the cluster's `activiti-keycloak-client` secret after install |
+| `KEYCLOAK_REALM` / `KEYCLOAK_CLIENT_ID` | Override the bundled preview realm/client (default `activiti` / `activiti`) |
 | `GITHUB_TOKEN` | Used by the Makefile to clone `activiti-cloud-full-chart` |
+| `HELM_INSTALL_TIMEOUT` | Override the 15-minute Helm install timeout |
 
 Variables generated by the script and passed to `make install`:
 
@@ -304,12 +314,12 @@ Variables generated by the script and passed to `make install`:
 | `GLOBAL_GATEWAY_DOMAIN` | `<CLUSTER_NAME>.envalfresco.com` |
 | `GATEWAY_HOST` | `gateway-<PREVIEW_NAME>.<GLOBAL_GATEWAY_DOMAIN>` |
 | `SSO_HOST` | `identity-<PREVIEW_NAME>.<GLOBAL_GATEWAY_DOMAIN>` |
-| `VERSION` | Image tag from `local-values.yaml`, or `-v` value, or `0.0.1-<name>-SNAPSHOT` |
+| `VERSION` | Image tag from `local-values.local.yaml`, or `-v` value, or `0.0.1-<name>-SNAPSHOT` |
 | `MESSAGING_BROKER` | `rabbitmq` or `kafka` |
-| `MESSAGING_PARTITIONED` | `partitioned` or `non-partitioned` |
-| `MESSAGING_DESTINATIONS` | `default-destinations` or `override-destinations` |
+| `MESSAGING_PARTITIONED` | `partitioned`, `non-partitioned`, or `prefix` |
+| `MESSAGING_DESTINATIONS` | `default-destinations`, `override-destinations`, or `pdb` |
 | `GATEWAY_PROTOCOL` / `SSO_PROTOCOL` | `https` (in-cluster domains) |
-| `LOCAL_VALUES_FILE` | Absolute path to `local-values.yaml`, when used |
+| `LOCAL_VALUES_FILE` | Absolute path to `local-values.local.yaml` (or legacy `local-values.yaml`), when used |
 | `KUBECTL` | kubectl command used by the Makefile |
 
 ## Troubleshooting
@@ -336,15 +346,18 @@ kubectl logs -n pr-my-env-rabbit-n-d deployment/pr-my-env-rabbit-n-d-runtime-bun
 
 ### Keycloak secret rejected
 
-Re-check the secret in the Keycloak admin console and test it directly:
+The client secret is generated by Helm and stored in the `activiti-keycloak-client` secret in the preview namespace. Read it back and test it against the bundled Keycloak:
 
 ```bash
-curl -s -X POST "https://<cluster>.envalfresco.com/auth/realms/alfresco/protocol/openid-connect/token" \
+kubectl get secret activiti-keycloak-client -n pr-my-env-rabbit-n-d \
+  -o jsonpath='{.data.clientSecret}' | base64 -d
+
+curl -s -X POST "https://identity-pr-my-env-rabbit-n-d.activiti.envalfresco.com/auth/realms/activiti/protocol/openid-connect/token" \
   -H "Content-Type: application/x-www-form-urlencoded" \
-  -d "grant_type=client_credentials&client_id=activiti-keycloak&client_secret=<secret>"
+  -d "grant_type=client_credentials&client_id=activiti&client_secret=<secret>"
 ```
 
-The response must contain an `access_token`.
+The response must contain an `access_token`. If the secret is missing, check that the Keycloak pod is running (`kubectl get pods -n <namespace> | grep -i keycloak`).
 
 ### Port forwarding issues
 

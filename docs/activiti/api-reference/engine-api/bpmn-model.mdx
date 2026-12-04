@@ -1205,11 +1205,11 @@ BpmnModel model = converter.convertToBpmnModel(() -> inputStream, false, false);
 
 ### JSON Serialization
 
-The model classes are annotated with Jackson `@JsonIgnore` where appropriate. The `BpmnModel`
-and its elements can be serialized to JSON using standard Jackson `ObjectMapper`:
+The model classes are annotated with Jackson `@JsonIgnore` (the `com.fasterxml.jackson.annotation` annotations are shared between Jackson 2 and 3) where appropriate. The `BpmnModel`
+and its elements can be serialized to JSON using a Jackson 3 `JsonMapper`:
 
 ```java
-ObjectMapper mapper = new ObjectMapper();
+JsonMapper mapper = JsonMapper.builder().build();
 String json = mapper.writeValueAsString(bpmnModel);
 BpmnModel parsed = mapper.readValue(json, BpmnModel.class);
 ```

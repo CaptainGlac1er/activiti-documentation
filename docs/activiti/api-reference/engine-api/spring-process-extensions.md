@@ -82,12 +82,12 @@ public class CacheableProcessExtensionRepository implements ProcessExtensionRepo
 
 ### `ProcessExtensionResourceReader`
 
-Implements `ResourceReader<ProcessExtensionModel>`. Selects resources whose name ends with `-extensions.json`, deserializes them via Jackson `ObjectMapper`, and converts any variable whose type is `json` or unrecognized into a `JsonNode`.
+Implements `ResourceReader<ProcessExtensionModel>`. Selects resources whose name ends with `-extensions.json`, deserializes them via Jackson 3 `JsonMapper`, and converts any variable whose type is `json` or unrecognized into a `JsonNode`.
 
 ```java
 public class ProcessExtensionResourceReader implements ResourceReader<ProcessExtensionModel> {
 
-    public ProcessExtensionResourceReader(ObjectMapper objectMapper,
+    public ProcessExtensionResourceReader(JsonMapper jsonMapper,
                                           Map<String, VariableType> variableTypeMap);
 
     @Override
@@ -296,8 +296,11 @@ public class AssignmentDefinition {
     private AssignmentEnum assignment;
     private AssignmentType type;
     private AssignmentMode mode;
+    private Boolean allowSelfService;
 }
 ```
+
+The task runtime looks the `assignments` map up by **task definition key** and consumes `allowSelfService`, exposing it via `Task.isAllowSelfService()` (nullable; `null` = not specified). The `assignment`, `type`, and `mode` fields are parsed but not yet applied to task assignment.
 
 ---
 

@@ -71,20 +71,30 @@ Content-Type: application/json
 ### Response
 
 **Success (200 OK):**
+
+The controller returns the started `ProcessInstance` directly:
+
 ```json
 {
-  "processInstanceId": "1234567890abcdef",
-  "loanApplicationId": "LN-2024-001",
-  "status": "RUNNING"
+  "id": "1234567890abcdef",
+  "processDefinitionId": "loanApprovalProcess:1:abc123",
+  "processDefinitionKey": "loanApprovalProcess",
+  "businessKey": "LN-2024-001",
+  "status": "RUNNING",
+  "startDate": "2024-01-15T10:30:00Z",
+  "completedDate": null
 }
 ```
 
 **Response Fields:**
 | Field | Type | Description |
 |-------|------|-------------|
-| `processInstanceId` | String | Activiti process instance ID |
-| `loanApplicationId` | String | Business key (application ID) |
+| `id` | String | Activiti process instance ID |
+| `processDefinitionKey` | String | Key of the started process definition |
+| `businessKey` | String | Business key (loan application ID) |
 | `status` | String | Process status (RUNNING) |
+| `startDate` | DateTime | Process start time |
+| `completedDate` | DateTime | Process completion time (null while running) |
 
 ### cURL Example
 

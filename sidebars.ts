@@ -138,6 +138,8 @@ const sidebars: SidebarsConfig = {
       items: [
         'cloud/changelog/next',
         'cloud/changelog/v9-0-0',
+        'cloud/changelog/v8-8-2',
+        'cloud/changelog/v8-8-1',
         'cloud/changelog/v8-8-0',
         'cloud/changelog/v8-7-1',
         'cloud/changelog/v8-7-0',
@@ -467,6 +469,8 @@ const sidebars: SidebarsConfig = {
       items: [
         'activiti/changelog/next',
         'activiti/changelog/v9-0-0',
+        'activiti/changelog/v8-8-2',
+        'activiti/changelog/v8-8-1',
         'activiti/changelog/v8-8-0',
         'activiti/changelog/v8-7-0',
         'activiti/changelog/v8-6-0',

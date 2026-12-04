@@ -135,8 +135,7 @@ The list-endpoint row is the subtle one, and it is exactly what the acceptance s
 
 The platform ships a full acceptance scenario for this feature:
 
-- **`activiti-cloud-acceptance-scenarios/security-policies-acceptance-tests`** — Serenity/j-behave stories (`hradmin-actions.story`, `hruser-actions.story`) driven by `SecurityPoliciesActions` against a deployed cluster, using two processes registered in `ProcessDefinitionRegistry`: `SimpleProcess` and `ProcessWithVariables`.
-- **`activiti-cloud-acceptance-tests-playwright`** — `tests/hradmin-security-policies.spec.ts` and `tests/hruser-security-policies.spec.ts`, speaking through `services/security-policies.service.ts` as the Keycloak users `hradmin` and `hruser` (the service wraps the standard `/rb/v1`, `/rb/admin/v1`, `/query/v1`, `/query/admin/v1`, `/audit/v1`, and `/audit/admin/v1` endpoints — no policy-management calls).
+- **`activiti-cloud-acceptance-tests-playwright`** — `tests/security/hradmin-security-policies.spec.ts` and `tests/security/hruser-security-policies.spec.ts`, speaking through `services/security-policies.service.ts` as the Keycloak users `hradmin` and `hruser` (the service wraps the standard `/rb/v1`, `/rb/admin/v1`, `/query/v1`, `/query/admin/v1`, `/audit/v1`, and `/audit/admin/v1` endpoints — no policy-management calls), using two processes registered in `ProcessDefinitionRegistry`: `SimpleProcess` and `ProcessWithVariables`. The earlier Serenity/j-behave story suite (`activiti-cloud-acceptance-scenarios/security-policies-acceptance-tests`) was removed in 8.8.1 (AAE-46665, "Remove all serenity tests").
 
 The scenario's access split (as configured for the test environment): `hruser` holds `WRITE` for `SimpleProcess` and nothing for `ProcessWithVariables`; `hradmin` holds the `ACTIVITI_ADMIN` role.
 

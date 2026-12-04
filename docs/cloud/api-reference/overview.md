@@ -52,7 +52,7 @@ The REST services are HATEOAS-based. The controllers declare what they produce:
 
 ### The `application/json` envelope
 
-When you accept `application/json` (the default for plain JSON clients), every response body is rendered by `AlfrescoJackson2HttpMessageConverter` (module `activiti-cloud-services-dbp-rest`, auto-configured into the runtime bundle, query, and audit REST layers) into the Alfresco-style envelope:
+When you accept `application/json` (the default for plain JSON clients), every response body is rendered by `AlfrescoJacksonHttpMessageConverter` (module `activiti-cloud-services-dbp-rest`, auto-configured into the runtime bundle, query, and audit REST layers; named `AlfrescoJackson2HttpMessageConverter` through 9.0.0 — the rename shipped with the Spring Boot 4 alignment in 8.8.1, and the auto-configured bean method keeps that name) into the Alfresco-style envelope:
 
 | Shape | JSON | Source class |
 |-------|------|--------------|

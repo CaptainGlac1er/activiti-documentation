@@ -499,25 +499,39 @@ historyService.createHistoricVariableInstanceQuery()
 | Column | Description |
 |--------|-------------|
 | `ID_` | Variable instance ID |
-| `TYPE_` | Variable type (string, long, date, bytes, jpa-entity, jpa-entity-list, etc.) |
+| `REV_` | Revision number (optimistic locking) |
+| `TYPE_` | Variable type (string, long, integer, double, date, boolean, bytes, json, jpa-entity, jpa-entity-list, etc.) |
 | `NAME_` | Variable name |
-| `EXECUTION_ID_` | Execution ID (null = process instance level) |
+| `EXECUTION_ID_` | Owning execution ID |
+| `PROC_INST_ID_` | Process instance ID |
 | `TASK_ID_` | Task ID (if task variable) |
+| `BYTEARRAY_ID_` | Foreign key to `ACT_GE_BYTEARRAY` for serialized values (bytes, JPA entities) |
+| `DOUBLE_` | Double numeric value |
+| `LONG_` | Long numeric value — dates are stored here as epoch milliseconds |
 | `TEXT_` | String value |
 | `TEXT2_` | Secondary string value |
-| `LONG_VALUE_` | Long numeric value |
-| `DOUBLE_VALUE_` | Double numeric value |
-| `TIMESTAMP_` | Date/time value |
-| `BYTES_` | Blob/serialized object |
 
 ### Historical Variables
 
 **Table:** `ACT_HI_VARINST`
 
-Same structure as runtime variables, plus:
-- `PROC_INST_ID_` - Process instance ID
-- `PROC_DEF_ID_` - Process definition ID
-- `REV_` - Revision number
+Similar to the runtime table, but with its own column set — note the differences:
+
+| Column | Description |
+|--------|-------------|
+| `ID_` | Variable instance ID |
+| `PROC_INST_ID_` | Process instance ID |
+| `EXECUTION_ID_` | Execution ID |
+| `TASK_ID_` | Task ID (if task variable) |
+| `NAME_` | Variable name |
+| `VAR_TYPE_` | Variable type — note: `VAR_TYPE_`, not `TYPE_` |
+| `REV_` | Revision number |
+| `BYTEARRAY_ID_` | Foreign key to `ACT_GE_BYTEARRAY` for serialized values |
+| `DOUBLE_` / `LONG_` / `TEXT_` / `TEXT2_` | Value columns (same semantics as `ACT_RU_VARIABLE`; dates as epoch milliseconds in `LONG_`) |
+| `CREATE_TIME_` | Creation timestamp |
+| `LAST_UPDATED_TIME_` | Last update timestamp |
+
+There is no `PROC_DEF_ID_` column — query `ACT_HI_PROCINST` for the process definition of a given instance.
 
 ## Best Practices
 
@@ -548,14 +562,19 @@ execution.setTransientVariable("tempSum", sum); // Not persisted
 
 ### 3. Use Typed Variables
 
-```java
-// GOOD - Type safety
-Customer customer = execution.getVariable("customer", Customer.class);
-Double amount = execution.getVariable("totalAmount", Double.class);
+The typed getter is concise, but be aware that it is a plain cast internally (`VariableScopeImpl.getVariable(name, Class)`): it returns `null` when the variable is absent and throws `ClassCastException` when the stored value is not of the requested type — it does not convert types:
 
-// BAD - Manual casting
+```java
+// GOOD - Concise, null when the variable is absent
+Customer customer = execution.getVariable("customer", Customer.class);
+
+// Same behavior as a manual cast, just more verbose
 Object obj = execution.getVariable("customer");
-Customer customer = (Customer) obj; // Risk of ClassCastException
+Customer same = (Customer) obj;
+
+// BAD - Assuming the typed getter converts types
+execution.setVariable("totalAmount", 250);                         // stored as an integer
+Double wrong = execution.getVariable("totalAmount", Double.class); // ClassCastException!
 ```
 
 ### 4. Minimize Variable Count
@@ -660,7 +679,7 @@ if (execution.hasVariable("myVar")) {
 execution.setVariable("count", "5");
 
 // Try to get as Integer
-Integer count = execution.getVariable("count", Integer.class); // Returns null!
+Integer count = execution.getVariable("count", Integer.class); // Throws ClassCastException!
 
 // Correct approach
 execution.setVariable("count", 5); // Set as Integer

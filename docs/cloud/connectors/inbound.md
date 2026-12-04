@@ -8,7 +8,7 @@ description: "Receive external events into Activiti Cloud processes via message 
 
 # Inbound Connectors
 
-**Module:** `activiti-cloud-connectors` (Activiti Cloud 9.0.0, Spring Boot 3.5.7)
+**Module:** `activiti-cloud-connectors` (Activiti Cloud 9.1.0 development line, Spring Boot 4.0.9)
 
 An **inbound connector** is a connector application that consumes an event from an external system and makes the platform react to it: it starts a process, or it resumes a process instance that is waiting for the event. Unlike [outbound connectors](outbound.md), which are driven by a service task, an inbound connector is driven by the external world.
 

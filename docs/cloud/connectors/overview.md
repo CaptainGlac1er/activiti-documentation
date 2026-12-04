@@ -8,7 +8,7 @@ description: "The integration boundary between Activiti Cloud processes and exte
 
 # Connectors Overview
 
-**Module:** `activiti-cloud-connectors` (Activiti Cloud 9.0.0, Spring Boot 3.5.7)
+**Module:** `activiti-cloud-connectors` (Activiti Cloud 9.1.0 development line, Spring Boot 4.0.9)
 
 A **connector** is a standalone Spring Boot application that sits between Activiti Cloud processes and the outside world. It is the platform's integration boundary: processes reference integrations declaratively in BPMN, while the actual protocol details (HTTP clients, topic consumers, payload transformations, authentication) live in the connector application. The runtime bundle never embeds third-party client code or credentials; it exchanges standard payloads with the connector over the message broker.
 

@@ -133,7 +133,7 @@ A complete example that consumes `engineEvents` and handles `PROCESS_STARTED` an
 </project>
 ```
 
-The two `org.activiti.cloud` BOMs manage the versions of the API and messaging artifacts; `spring-boot-dependencies` manages everything else (the platform itself builds against Spring Boot 3.5.7 and Spring Cloud 2025.0.0).
+The two `org.activiti.cloud` BOMs manage the versions of the API and messaging artifacts; `spring-boot-dependencies` manages everything else (the sample above pins the released 9.0.0 BOM with Spring Boot 3.5.7; the 9.1.0 development line builds against Spring Boot 4.0.9 and Spring Cloud 2025.1.4).
 
 ### The application and the channel
 
@@ -343,7 +343,7 @@ Besides `engineEvents`, these destinations are available to custom consumers (de
 |-------------|--------------|----------|-----------------------------|
 | `engineEvents` | `engineEvents` (`ACT_RB_ENG_EVT_DEST`) | runtime bundle | Process/task/variable state — the main stream (this page) |
 | `signalEvent` | `signalEvent` (`ACT_RB_SIG_EVT_DEST`) | runtime bundle (subscriptions) | Reacting to signals across services |
-| `commandResults` | `commandResults_<appName>` (`ACT_RB_CMD_RES_DEST`) | runtime bundle | Observing command outcomes (the runtime gateway consumes this) |
+| `commandResults` | `commandResults_<appName>` (`ACT_RB_CMD_RES_DEST`) | runtime bundle | Observing command outcomes (the runtime gateway consumes this). Note the reply-channel *binding* in `command-endpoint-channels.properties` uses the separate `ACT_RB_COMMAND_RESULTS_DEST` variable — see [Event-Driven Architecture](../architecture/event-driven.md) |
 | `integrationResult` / `integrationError` | `integrationResult_<name>` / `integrationError_<name>` | connectors | Auditing connector results outside the platform |
 | `messageEvents` | `messageEvents_<appName>` (`ACT_RB_MSG_EVT_DEST`) | runtime bundle (messages-events) | Observing message correlation to process instances |
 

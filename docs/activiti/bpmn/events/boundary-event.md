@@ -127,6 +127,8 @@ Catch errors from activities:
 <error id="PaymentError" name="Payment Error" errorCode="PAY001"/>
 ```
 
+> **Note:** with process extensions, an error boundary's output mappings can copy the caught error's context into process variables — see [Error Boundary Output Mappings](../reference/process-extensions.md#error-boundary-output-mappings).
+
 ### 4. Message Boundary Event
 
 Wait for external messages:
@@ -197,7 +199,7 @@ Trigger compensation (undo):
 <serviceTask id="cancelFlight" name="Cancel Flight Booking" activiti:class="com.example.FlightCancellationService" isForCompensation="true"/>
 ```
 
-**How it works:** When `bookFlight` completes, the engine resolves the handler via the `<association>` and registers a compensation subscription for it. A later throw-compensation event (see [Compensation Events](./compensation-events.md)) executes `cancelFlight`. If the associated handler is missing or lacks `isForCompensation="true"`, the engine throws `Compensation activity could not be found (or it is missing 'isForCompensation="true"')` when the activity completes.
+**How it works:** When `bookFlight` completes, the engine resolves the handler via the `<association>` and registers a compensation subscription for it. A later throw-compensation event (see [Compensation Events](./compensation-events.md)) executes `cancelFlight`. If the associated handler is missing or lacks `isForCompensation="true"`, the engine throws `Compensation activity could not be found (or it is missing 'isForCompensation="true"'` when the activity completes.
 
 ### 7. Multiple Boundary Events
 

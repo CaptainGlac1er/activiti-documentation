@@ -329,8 +329,8 @@ public interface ActivityBehavior {
 ```
 
 **Key Behavior Classes:**
-- `StartEventActivityBehavior` — Process start
-- `EndEventActivityBehavior` — Process end
+- `NoneStartEventActivityBehavior` — Process start (message/error starts use the `EventSubProcess*StartEventActivityBehavior` subclasses)
+- `NoneEndEventActivityBehavior` — Process end (cancel/error/terminate/message-end variants exist)
 - `TaskActivityBehavior` — User/service tasks
 - `ExclusiveGatewayActivityBehavior` — XOR gateway
 - `ParallelGatewayActivityBehavior` — AND gateway
@@ -572,6 +572,7 @@ public class StartProcessInstanceCmd<T> implements Command<ProcessInstance>, Ser
     protected String processDefinitionKey;
     protected String processDefinitionId;
     protected String businessKey;
+    protected String processInstanceName;
     protected Map<String, Object> variables;
     protected Map<String, Object> transientVariables;
     protected String tenantId;
@@ -597,10 +598,14 @@ public class StartProcessInstanceCmd<T> implements Command<ProcessInstance>, Ser
         // 2. Create and start process instance via helper
         processInstanceHelper = commandContext.getProcessEngineConfiguration()
             .getProcessInstanceHelper();
-        ProcessInstance processInstance = processInstanceHelper.createAndStartProcessInstance(
-            processDefinition, businessKey, processInstanceName, variables, transientVariables);
+        ProcessInstanceCreationOptions options = ProcessInstanceCreationOptions.builder(processDefinition)
+            .businessKey(businessKey)
+            .processInstanceName(processInstanceName)
+            .variables(variables)
+            .transientVariables(transientVariables)
+            .build();
 
-        return processInstance;
+        return processInstanceHelper.createAndStartProcessInstance(options);
     }
 }
 ```

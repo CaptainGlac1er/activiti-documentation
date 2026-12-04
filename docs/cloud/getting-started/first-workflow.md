@@ -14,7 +14,7 @@ If you do not have a stack yet, follow the [Local Development Setup](local-setup
 
 ## How requests are routed
 
-All calls go through the API gateway, which routes them to a service by path prefix. All requests require a `Bearer` token from the `alfresco` Keycloak realm; the `/v1/*` endpoints require the `ACTIVITI_USER` role and the `/admin/*` endpoints the `ACTIVITI_ADMIN` role.
+All calls go through the API gateway, which routes them to a service by path prefix. All requests require a `Bearer` token from the `activiti` Keycloak realm (the realm of the stack's bundled Keycloak); the `/v1/*` endpoints require the `ACTIVITI_USER` role and the `/admin/*` endpoints the `ACTIVITI_ADMIN` role.
 
 | Service | Gateway prefix | Role |
 |---------|----------------|------|
@@ -32,19 +32,19 @@ export GATEWAY="http://gateway-pr-my-env-rabbit-n-d.activiti.envalfresco.com:808
 
 ## Step 1: Get a token
 
-Request a token from the Keycloak token endpoint with the password grant. The realm is `alfresco` and the client is `activiti-keycloak`:
+Request a token from the Keycloak token endpoint with the password grant. The bundled preview Keycloak uses the `activiti` realm and the `activiti` client; locally the token endpoint sits behind the same port forward and `/etc/hosts` entry as the gateway (the generated `.env` keeps the canonical https form in `SSO_HOST`):
 
 ```bash
 export TOKEN=$(curl -s -X POST \
-  "https://activiti.envalfresco.com/auth/realms/alfresco/protocol/openid-connect/token" \
+  "http://identity-pr-my-env-rabbit-n-d.activiti.envalfresco.com:8080/auth/realms/activiti/protocol/openid-connect/token" \
   --data-urlencode "username=testuser" \
   --data-urlencode "password=<password>" \
   --data-urlencode "grant_type=password" \
-  --data-urlencode "client_id=activiti-keycloak" \
+  --data-urlencode "client_id=activiti" \
   | jq -r .access_token)
 ```
 
-Use a user that has the `ACTIVITI_USER` role. The acceptance test realm contains users such as `testuser` and `hruser`; their credentials are configured per environment — the install script generates a `.env` file that points to a separate `.env.local` file where you set `TESTUSER_USERNAME` / `TESTUSER_PASSWORD` (and `HRUSER_*`) — see [Local Development Setup](local-setup.md).
+Use a user that has the `ACTIVITI_USER` role. The acceptance test realm contains users such as `testuser` and `hruser`; their credentials are configured per environment — the generated `.env` file ends with commented-out credential placeholders; uncomment and set `TESTUSER_USERNAME` / `TESTUSER_PASSWORD` (and `HRUSER_*`, `HRADMIN_*`) there — see [Local Development Setup](local-setup.md).
 
 ## Step 2: Deploy a process definition
 

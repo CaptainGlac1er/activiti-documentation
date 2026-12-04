@@ -126,6 +126,7 @@ Same operations as above, unscoped, under `/admin/v1/process-instances`, plus:
 |--------|------|---------|
 | GET | `/v1/process-instances/{processInstanceId}/tasks` | List the tasks of one instance (paged). |
 | GET | `/v1/tasks` | List tasks visible to the current user (paged). |
+| POST | `/v1/tasks/next` | The next available task for the authenticated user (8.8.1+ — AAE-46507). Optional `strategy` parameter selects the `TaskIdentificationStrategy`; responds `204 No Content` when no task is available. |
 | GET | `/v1/tasks/{taskId}` | Fetch one task. |
 | POST | `/v1/tasks` | Create a standalone task. Body: `CreateTaskPayload` — `name`, optional `description`, `assignee`, `candidateUsers`, `candidateGroups`, `dueDate`, `priority`, `parentTaskId`, `formKey`. |
 | PUT | `/v1/tasks/{taskId}` | Update task fields. Body: `UpdateTaskPayload` — `name`, `description`, `assignee`, `dueDate`, `priority`, `parentTaskId`, `formKey`. |
@@ -144,6 +145,7 @@ Under `/admin/v1/tasks` — `GET` (list all), `GET /{taskId}`, `PUT /{taskId}`, 
 | Method | Path | Purpose |
 |--------|------|---------|
 | POST | `/admin/v1/tasks/assign` | Bulk-assign. Body: `AssignTasksPayload` — `taskIds` (list), `assignee`. Returns the paged list of assigned tasks. |
+| POST | `/admin/v1/tasks/{taskId}/release` | Release an assigned task back to the candidate pool (9.1.0, unreleased — AAE-52558). |
 
 ### Variables
 
@@ -430,7 +432,7 @@ Engine behavior is configured with the standard `spring.activiti` properties of 
 | Property | Default | Meaning |
 |----------|---------|---------|
 | `spring.activiti.check-process-definitions` | `true` | Validate BPMN at deployment (with the default `never-fail` deployment mode, invalid models are logged and skipped rather than failing startup). |
-| `spring.activiti.deployment-mode` | `never-fail` (starter default; the bare engine default is `default`) | Auto-deployment strategy for the `processes/` resources (`default`, `never-fail`, `single-resource`, `resource-parent-folder`, `fail-on-no-process`). |
+| `spring.activiti.deployment-mode` | `never-fail` (starter default; the bare engine default is `default`) | Auto-deployment strategy for the `processes/` resources (`default`, `never-fail`, `single-resource`, `resource-parent-folder`, `fail-on-no-process`, `none`). |
 | `spring.activiti.process-definition-location-prefix` | `classpath*:**/processes/` | Where BPMN models are looked up. |
 | `spring.activiti.process-definition-location-suffixes` | `**.bpmn20.xml`, `**.bpmn` | File suffixes accepted as process definitions. |
 | `spring.activiti.deployment-name` | `SpringAutoDeployment` | Deployment name used for auto-deployments. |
@@ -463,6 +465,23 @@ Engine behavior is configured with the standard `spring.activiti` properties of 
 | Property | Default | Meaning |
 |----------|---------|---------|
 | `activiti.connectors.dir` | `classpath:/connectors/` | Location of the `ConnectorDefinition` JSON files served by `/v1/connector-definitions`. |
+
+### Orphaned integration recovery
+
+The runtime bundle recovers connector integrations whose owning process instance or transaction was lost, instead of leaving the process stuck.
+
+**Prerequisite:** recovery is **off by default** — the scheduler only runs when the feature toggle `activiti.features.rb.orphaned-integration-recovery.enabled` is `true` (the `EnvironmentFeatureToggle` mechanism: `activiti.features.<toggle-name>.enabled`, default `false`). The base mechanism shipped in 8.8.1 (AAE-47794); the threshold and schedule below became configurable in 8.8.2 (AAE-54434):
+
+| Property | Default | Meaning |
+|----------|---------|---------|
+| `activiti.orphaned-integration-recovery.threshold-seconds` | `10800` (3 hours) | How long an integration may stay unresolved before it is considered orphaned and recovered. |
+| `activiti.orphaned-integration-recovery.cron` | `0 */5 * * * *` (every 5 minutes) | Schedule of the recovery scan. |
+
+Individual service tasks can override the threshold with a BPMN field extension:
+
+```xml
+<activiti:field name="orphanedIntegrationThresholdSeconds" stringValue="1800"/>
+```
 
 ## Events emitted
 

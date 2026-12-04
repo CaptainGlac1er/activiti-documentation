@@ -37,6 +37,9 @@ Top-level fields (own + inherited from `CloudRuntimeEntityImpl`), as built by th
 | `serviceFullName` | `String` | runtime bundle | Always equal to `serviceName`. |
 | `serviceType` | `String` | runtime bundle | `activiti.cloud.service.type` (empty by default; supplied by the deployment). |
 | `serviceVersion` | `String` | runtime bundle | `activiti.cloud.service.version` (empty by default). |
+| `incidentDestination` | `String` | runtime bundle | Destination for connector incidents of the request (interface default `null`; serialized as `null` when unset). |
+| `requestDate` | `Date` | runtime bundle (8.8.2+) | When the integration request was created (AAE-52386). |
+| `ttlSeconds` | `Integer` | runtime bundle (8.8.2+) | Time-to-live of the request in seconds. The Java connector-binding infrastructure skips expired requests in its ack, log, and forget operations (AAE-52494). |
 
 There is **no `actionName` field**. What a connector needs to know *which action* was requested is carried by these `integrationContext` fields:
 

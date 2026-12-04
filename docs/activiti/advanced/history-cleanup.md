@@ -158,6 +158,8 @@ history-retention:
   event-log: 365 days
 ```
 
+> **Note:** this YAML is an illustrative planning template, not a Spring configuration property — neither the engine nor the Spring Boot starter defines a `history-retention` setting. Implement retention with the cleanup approaches described on this page.
+
 ## Performance Considerations
 
 - **Batch size**: Delete in batches of 100–500 to avoid long-running transactions and lock contention

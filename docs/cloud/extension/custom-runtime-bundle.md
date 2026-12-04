@@ -41,7 +41,7 @@ The starter pulls in the engine (`activiti-spring-boot-starter`) plus every clou
 
 | Auto-configuration | Role |
 |--------------------|------|
-| `ActivitiCloudEngineAutoConfiguration` | Runs **before** the engine's `ProcessEngineAutoConfiguration`. Replaces the default engine signal behavior configurer with a cloud-aware one (`SignalBehaviourConfigurer`) and registers the connector destination mapping strategy. |
+| `ActivitiCloudEngineAutoConfiguration` | Runs **before** the engine's `ProcessEngineAutoConfiguration`. Replaces the default engine signal behavior configurer with a cloud-aware one (`SignalBehaviourConfigurer` — renamed to `CloudBehaviorFactoryMappingConfigurer` in 9.1.0 (unreleased), which also adds output-mapping support for error boundary events, AAE-53163) and registers the connector destination mapping strategy. |
 | `ActivitiRuntimeBundleAutoConfiguration` | Registers the audit producer partition key extractor when messaging is partitioned. |
 | `RuntimeBundleSecurityAutoConfiguration` | Registers the primary `Jwt → AuthenticationToken` converter used by the runtime bundle's security chain. |
 
@@ -93,7 +93,7 @@ my-runtime-bundle/
 
 ### pom.xml
 
-A minimal standalone build (Spring Boot 3.5.7, Java 25, matching the 9.0.0 BOM):
+A minimal standalone build against the released 9.0.0 BOM (Spring Boot 3.5.7, Java 25). The 9.1.0 development line targets Spring Boot 4.0.9 — if you build against a 9.1.0-SNAPSHOT BOM, raise the parent version to match:
 
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
@@ -316,7 +316,7 @@ flowchart LR
 
 - H2 for the engine database (`spring.datasource.url=jdbc:h2:mem:test`) — no external database needed.
 - `@Import(TestChannelBinderConfiguration.class)` (from `spring-cloud-stream-test-binder`) replaces the real broker with in-memory test channels, so event producers and consumers are testable without RabbitMQ/Kafka.
-- `KeycloakContainerApplicationInitializer` (from `activiti-cloud-services-test-containers`) plus `IdentityTokenProducer` (from `activiti-cloud-services-test`) provide a Keycloak test container and valid bearer tokens for the secured endpoints.
+- `KeycloakContainerApplicationInitializer` (from `activiti-cloud-services-test-containers`) plus `IdentityTokenProducer` (from `activiti-cloud-services-test-security`) provide a Keycloak test container and valid bearer tokens for the secured endpoints.
 - The test properties set `spring.activiti.asyncExecutorActivate=false` to keep common tests deterministic; enable it to exercise the message-based job executor.
 
 Useful test-scope dependencies for your app: `spring-cloud-stream-test-binder`, `h2`, `activiti-cloud-services-test`, `activiti-cloud-services-test-security`, `activiti-cloud-services-test-containers`, and `activiti-cloud-services-test-binder` (`@EnableBinderFactoryListenerTestContext` when you do want a real broker). The example application's ITs go one step further and use `@ServiceConnection` with Testcontainers (PostgreSQL 15, RabbitMQ) for full-stack tests.

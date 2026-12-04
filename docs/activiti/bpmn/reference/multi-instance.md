@@ -62,6 +62,8 @@ Multi-instance activities allow you to **execute an activity multiple times**, e
 - Business Rule Tasks
 - Manual Tasks
 
+> **Note:** for call activities executed as multi-instance, per-iteration outputs are collected into the result collection, and the called process can opt properties in automatically via `category: output` — see [Variable mapping with multi-instance](../elements/call-activity.md#multi-instance-call-activity).
+
 ## Configuration
 
 ### Using Collection (Activiti Extension)

@@ -101,7 +101,7 @@ Asynchronous execution allows activities to run in the **background** using Acti
 - `R5/PT0S` - Retry 5 times with no delay between retries
 - `R3/PT1M` - Retry 3 times with 1 minute interval
 - `R[<n>]/<ISO-8601 duration>[/<end date>]` - General form, e.g. `R10/PT30S/2024-01-31T23:59:59`
-- cron expressions are also accepted, e.g. `0 */5 * * * ?`
+- ISO-8601 durations must start with `P`; cron expressions are **not** accepted in a retry cycle — they belong to `<timeCycle>` timer definitions
 
 Semicolon-separated multi-phase cycles (e.g. `R3/PT1M;R2/PT5M`) are NOT supported: `DurationHelper` splits on `/` only, so such cycles throw `ActivitiException` at the first job failure.
 

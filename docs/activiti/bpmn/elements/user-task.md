@@ -414,7 +414,7 @@ Define form fields:
 - `date` - Date
 - `enum` - Enumerated values
 
-> **Note:** The `<activiti:formProperty>` feature is a **legacy** mechanism. The BPMN converter parses `formProperty` elements into the process model, but this engine version does not execute them at runtime (there is no form-type registry in the engine). Types such as `dateselection`, `timeselection`, `datetimeselection`, `user`, and `group` are legacy Activiti/Flowable form types that are not present in this codebase. For modern UI integration, prefer a `formKey` and an external form system. Also note that `<activiti:value>` **text content is not read** — only the `id` and `name` attributes are parsed, so write values as attributes (e.g., `<activiti:value id="eng" name="Engineering"/>`).
+> **Note:** The `<activiti:formProperty>` feature is a **legacy** mechanism. The BPMN converter parses `formProperty` elements into the process model, but this engine version does not execute them at runtime (there is no form-type registry in the engine). Types such as `dateselection`, `timeselection`, `datetimeselection`, `user`, and `group` are legacy Activiti 5/6 form types that are not present in this codebase. For modern UI integration, prefer a `formKey` and an external form system. Also note that `<activiti:value>` **text content is not read** — only the `id` and `name` attributes are parsed, so write values as attributes (e.g., `<activiti:value id="eng" name="Engineering"/>`).
 
 ## Complete Examples
 

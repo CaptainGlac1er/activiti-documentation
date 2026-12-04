@@ -45,6 +45,17 @@ ProcessInstance runningInstance = runtimeService.startCreatedProcessInstance(
 );
 ```
 
+If you did not set the link at creation time, you can also record the relationship at start time — `RuntimeService` offers a four-argument overload (9.1.0):
+
+```java
+runtimeService.startCreatedProcessInstance(
+    createdInstance,
+    Map.of("authorizedBy", "admin"),
+    "order-123",  // linkedProcessInstanceId
+    "order"       // linkedProcessInstanceType
+);
+```
+
 ## Builder Options
 
 The `ProcessInstanceBuilder` supports all standard options before either `create()` or `start()`:
@@ -69,6 +80,10 @@ builder.transientVariable("tempVar2", "tempValue2");
 
 // Start via message
 builder.messageName("startMessage");
+
+// Linked process (9.1.0)
+builder.linkedProcessInstanceId("order-123");
+builder.linkedProcessInstanceType("order");
 
 // Execute
 builder.create();   // Two-phase: create then start later

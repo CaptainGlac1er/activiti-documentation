@@ -8,7 +8,7 @@ description: "What Activiti Cloud is, how its microservices work together, and w
 
 # Activiti Cloud Overview
 
-Activiti Cloud is a microservices, event-driven workflow platform built on the Activiti engine. Version 9.0.0 runs on Spring Boot 3.5 with Java 25 and is deployed to Kubernetes through a Helm chart. Instead of embedding the engine in a single application, Activiti Cloud splits the platform into independently deployable services that communicate through a messaging broker (RabbitMQ or Kafka).
+Activiti Cloud is a microservices, event-driven workflow platform built on the Activiti engine. Version 9.0.0 runs on Spring Boot 3.5 with Java 25 (the 9.1.0 development line has moved to Spring Boot 4.0) and is deployed to Kubernetes through a Helm chart. Instead of embedding the engine in a single application, Activiti Cloud splits the platform into independently deployable services that communicate through a messaging broker (RabbitMQ or Kafka).
 
 This module assumes you are a developer or architect building workflow-intensive applications, and it covers the platform from first principles: how the services fit together, how to run a stack locally, and how to drive workflows over HTTP.
 
@@ -84,7 +84,7 @@ Clients do not call services directly. Every HTTP request goes to the API gatewa
 | `/identity-adapter-service/v1/...` | Identity adapter | User and group search and management |
 | `/notifications/...` | Notifications GraphQL | GraphQL query endpoint (`/graphql`) and WebSocket subscriptions (`/v2/ws/graphql`) |
 
-Authentication uses Keycloak bearer tokens from the configured realm (`keycloak.realm`, env var `ACT_KEYCLOAK_REALM`; source default `activiti` — the local install script defaults it to `alfresco`). Role-based access control is applied per path: the `ACTIVITI_USER` role covers the `/v1/*` endpoints and `ACTIVITI_ADMIN` covers the `/admin/*` endpoints.
+Authentication uses Keycloak bearer tokens from the configured realm (`keycloak.realm`, env var `ACT_KEYCLOAK_REALM`; default `activiti` — the local install script's bundled preview Keycloak uses the same realm and an `activiti` client). Role-based access control is applied per path: the `ACTIVITI_USER` role covers the `/v1/*` endpoints and `ACTIVITI_ADMIN` covers the `/admin/*` endpoints.
 
 Three flows illustrate how the pieces interact. Starting a process instance: the client POSTs to `/rb/v1/process-instances`, the runtime bundle hands the payload to the engine, and the engine publishes process and task events to the broker. Completing a user task: the client POSTs to `/rb/v1/tasks/{taskId}/complete`, the engine completes the task and, if that was the last pending activity, the process instance, and the corresponding completion events flow through the broker. Reading state: the query and audit services update their stores from those broker events, so a read a moment after a write reflects the committed state, but a read immediately after a write can still see the previous one.
 
@@ -113,7 +113,7 @@ If you are still evaluating, the [Local Development Setup](local-setup.md) page 
 - **Kubernetes tooling**: `kubectl`, `helm` (v3+), `yq`, and `python3` are required by the local installation script; see [Local Development Setup](local-setup.md) for the full list.
 - **A reachable Kubernetes cluster** for the deployment, or a local cluster (kind or minikube).
 - **A messaging broker**: RabbitMQ or Kafka. The Helm chart deploys the broker as part of the stack; you select the type with a single flag.
-- **Keycloak** for identity. The stack expects a Keycloak instance with a realm (configurable via `keycloak.realm` / env var `ACT_KEYCLOAK_REALM`, source default `activiti`) and an `activiti-keycloak` client; the local install script defaults the realm to `alfresco` and configures the platform to match it.
+- **Keycloak** for identity. The stack expects a Keycloak instance with a realm (configurable via `keycloak.realm` / env var `ACT_KEYCLOAK_REALM`, default `activiti`) and a confidential client for the services; the local install script's preview stack bundles Keycloak with the `activiti` realm and an `activiti` client, and generates the client secret into the `activiti-keycloak-client` Kubernetes secret.
 - **Node.js and npm** (optional), to run the Playwright acceptance tests against your local stack.
 
 ## What you'll find in this module

@@ -173,7 +173,7 @@ Define compensation (undo) logic for completed activities:
 **Compensation Behavior:**
 - A compensation-start **event subprocess is NOT supported** (the `EventSubprocessValidator` only allows error/message/signal starts); the compensation boundary event on the transaction is the canonical trigger
 - When the transaction is canceled (its cancel end event is reached), the engine triggers the compensation boundary event and runs the associated handlers
-- Each compensation handler must declare `isForCompensation="true"` — the engine fails with `Compensation activity could not be found (or it is missing 'isForCompensation="true"')` otherwise
+- Each compensation handler must declare `isForCompensation="true"` — the engine fails with `Compensation activity could not be found (or it is missing 'isForCompensation="true"'` otherwise
 - Handlers are invoked in reverse order of the compensated activities
 - `processPayment` is compensated (refund executed), then `reserveInventory` (inventory released)
 

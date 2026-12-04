@@ -208,6 +208,8 @@ Page<Task> tasks(Pageable pageable, GetTasksPayload payload);
 
 **Note**: `assignee` and `groups` values set on the payload are not applied as filters. The user runtime overwrites `assigneeId`/`groups` with the authenticated user and the user's groups before building the query, so filtering by another user or group is silently ignored. The admin runtime (`TaskAdminRuntime.tasks`) ignores `assigneeId`/`groups` entirely and applies only `processInstanceId` and `parentTaskId`.
 
+**Sorting**: the `Pageable` may carry an `Order` (e.g. `Pageable.of(0, 20, Order.by("createdDate", Order.Direction.DESC))`). Currently only `createdDate` is mapped to a sortable engine field (matched case-insensitively, mapped to `orderByTaskCreateTime`); any other property is silently ignored and the query runs without an explicit sort.
+
 **Examples**:
 
 **Get My Tasks**:
@@ -313,6 +315,8 @@ Task claimed = taskRuntime.claim(
 - Claimed date is set
 - User becomes assignee
 
+**Idempotent self-claim**: claiming a task that the authenticated user already holds succeeds — the claim is a no-op and the task is returned (9.1.0). Claiming a task assigned to *another* user still fails with `IllegalStateException` ("The task was already claimed, the assignee of this task needs to release it first for you to claim it").
+
 ### Release Task
 
 ```java
@@ -343,6 +347,32 @@ Task released = taskRuntime.release(
 - Assignee is cleared
 - Task status changes to CREATED
 - Task returns to candidate pool
+
+### Next Task
+
+```java
+default Task nextTask(TaskIdentificationStrategy taskIdentificationStrategy);
+```
+
+**Purpose**: returns the next available task for the authenticated user, claiming it before returning (added in 9.1.0). Designed for claim-based worklists — it replaces the query → filter → claim pattern.
+
+**Strategies** (`TaskIdentificationStrategy`):
+- `CLAIM_BEFORE_OPEN_OLDEST_FIRST` — checks the user's assigned tasks first (oldest first). If none is found, evaluates candidate tasks (oldest first), inspects up to 3 candidates, and tries to claim each one before returning it. A candidate that was claimed by someone else in the meantime (`ActivitiTaskAlreadyClaimedException`) is skipped and the next candidate is tried.
+
+**Returns**: the claimed task, or `null` when no task is available.
+
+**Example**:
+```java
+Task task = taskRuntime.nextTask(TaskIdentificationStrategy.CLAIM_BEFORE_OPEN_OLDEST_FIRST);
+if (task == null) {
+    // worklist is empty
+}
+```
+
+**Notes**:
+- `nextTask` is a `default` method that throws `UnsupportedOperationException` — not every `TaskRuntime` implementation supports it.
+- Requires an authenticated user; impersonation is not supported (the current user is always used).
+- When a task is returned, it is in ASSIGNED status (claimed by the user).
 
 ### Complete Task
 
@@ -442,7 +472,7 @@ Task assigned = taskRuntime.assign(
 
 **Authorization**:
 - Current assignee can reassign
-- New assignee must be a candidate user
+- New assignee must be a candidate user **or a member of one of the task's candidate groups** (widened in 9.1.0, AAE-52557)
 
 **Throws**:
 - `IllegalStateException`: If conditions not met

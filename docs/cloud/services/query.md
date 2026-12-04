@@ -128,6 +128,8 @@ Example envelope:
 | GET | `/v1/tasks/{taskId}/candidate-groups` | Candidate group ids of a task |
 | GET | `/v1/tasks/{taskId}/variables` | Variables of a task |
 
+Task query results carry an `allowSelfService` property (8.8.2+ — AAE-52556; the engine's task-model equivalent is `Task.isAllowSelfService`). Undefined values are no longer defaulted to `false`, and the query column stays non-null for runtime rollback compatibility (AAE-53953).
+
 ### Process definitions
 
 | Method | Path | Purpose |
@@ -140,6 +142,7 @@ Example envelope:
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/v1/applications` | Find deployed applications (predicate + pagination) |
+| GET | `/v2/applications` | V2 non-admin applications (9.1.0, unreleased — AAE-56060) |
 
 ### Administrative endpoints
 
@@ -156,6 +159,8 @@ Example envelope:
 | GET | `/admin/v1/process-instances/{processInstanceId}/tasks` | All tasks of a process instance |
 | GET | `/admin/v1/process-instances/{processInstanceId}/variables` | All variables of a process instance |
 | GET | `/admin/v1/process-instances/{processInstanceId}/diagram` | Diagram without the security check |
+| GET | `/admin/v1/process-instances/{processInstanceId}/bpmn-activities` | BPMN activities of a process instance (8.8.1+ — AAE-45917) |
+| GET | `/admin/v1/process-instances/{processInstanceId}/sequence-flows` | Sequence flows of a process instance (8.8.1+ — AAE-46486) |
 | GET | `/admin/v1/process-instances/{processInstanceId}/service-tasks` | Service tasks of a process instance |
 | DELETE | `/admin/v1/process-instances` | Delete process instances matching a predicate (cascades to tasks, variables, service tasks, activities, sequence flows) |
 | GET | `/admin/v1/tasks` | Find tasks without restrictions (same `rootTasksOnly` / `standalone` / variable filters) |
@@ -169,12 +174,13 @@ Example envelope:
 | DELETE | `/admin/v1/tasks` | Delete tasks matching a predicate |
 | GET | `/admin/v1/process-definitions` | All process definitions |
 | GET | `/admin/v1/process-definitions/{processDefinitionId}/model` | BPMN 2.0 XML of a process definition without the security check |
-| GET | `/admin/v1/service-tasks` | All service tasks |
+| GET | `/admin/v1/service-tasks` | All service tasks (from 9.1.0 the response includes the service task type and lists can be sorted by type — AAE-53304, AAE-56821) |
 | GET | `/admin/v1/service-tasks/{serviceTaskId}` | Service task by id |
 | GET | `/admin/v1/service-tasks/{serviceTaskId}/integration-context` | Latest integration context of a service task |
 | GET | `/admin/v1/service-tasks/{serviceTaskId}/integration-contexts` | All integration contexts of a service task |
 | GET | `/admin/v1/integration-contexts/{integrationContextId}` | Integration context by id |
 | GET | `/admin/v1/applications` | All applications |
+| GET | `/admin/v2/applications` | All applications (V2, with pagination and sorting; 8.8.2+ — AAE-55743) |
 
 ### Examples
 

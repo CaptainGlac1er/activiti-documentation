@@ -105,51 +105,49 @@ The values files live in the example chart of the external `activiti-cloud-full-
 
 Service images are published to Docker Hub as `docker.io/activiti/{module}:{version}`. `make docker/{module}` builds and pushes an image for a module.
 
-For local and preview deployments, `local-values.yaml` (repository root) pins known-good image tags per component and avoids pulling unreleased PR images:
+For local and preview deployments, a gitignored `local-values.local.yaml` (repository root) pins known-good image tags per component and avoids pulling unreleased PR images; the tracked `local-values.example.yaml` shows the format:
 
 ```yaml
 runtime-bundle:
   image:
-    tag: "9.0.0"
+    tag: "9.1.0-alpha.47"
     pullPolicy: IfNotPresent
 
 activiti-cloud-query:
   image:
-    tag: "9.0.0"
+    tag: "9.1.0-alpha.47"
     pullPolicy: IfNotPresent
 
 activiti-cloud-connector:
   image:
-    tag: "9.0.0"
+    tag: "9.1.0-alpha.47"
     pullPolicy: IfNotPresent
 
 activiti-cloud-identity-adapter:
   image:
-    tag: "9.0.0"
+    tag: "9.1.0-alpha.47"
     pullPolicy: IfNotPresent
 ```
 
-The install script creates this file automatically when missing (via `resolve-docker-images.sh`), and `--no-local-images` opts out of it in favor of the version generated for the build.
+The install script creates the override file automatically when missing (via `resolve-docker-images.sh`, which discovers the published image tags; the legacy `local-values.yaml` name is still supported), and `--no-local-images` opts out of it in favor of the version generated for the build.
 
 ## Post-Install Identity Configuration
 
-After the Helm release is ready, `local-install.sh` configures identity:
+The bundled preview stack configures Keycloak through Helm: the realm and client default to `activiti` / `activiti` (since 8.8.1), and the install generates a random client secret stored in the `activiti-keycloak-client` Kubernetes secret — `global.keycloak.clientSecret` *is* that secret, not something separate from it.
 
-1. Patches the `activiti-keycloak-client` secret with the Keycloak client secret you supplied (the `KEYCLOAK_CLIENT_SECRET` environment variable or the interactive prompt) — for the existing `activiti-keycloak` client in the `alfresco` realm. This is distinct from the `global.keycloak.clientSecret` UUID the Helm install generates.
-2. Patches each of the four service deployments with `ACT_KEYCLOAK_URL` and `ACT_KEYCLOAK_REALM` environment variables.
-3. Rolls out the identity adapter to pick up the new configuration.
+`local-install.sh` does not patch deployments afterwards. It reads the generated secret back from the cluster and writes it into the local `.env` as `KEYCLOAK_CLIENT_SECRET` (if you already set `KEYCLOAK_CLIENT_SECRET` in the environment, that value is used instead), so local tooling and acceptance flows can authenticate.
 
-If you deploy without the script, set these variables (and the Keycloak client secret) yourself — see [Identity & Security](../architecture/identity.md).
+If you deploy without the bundled preview stack — for example against an external Keycloak — configure identity yourself: point the services at your realm (`ACT_KEYCLOAK_URL` / `ACT_KEYCLOAK_REALM`) and provide the client secret — see [Identity & Security](../architecture/identity.md).
 
 ## API Routes
 
-Services expose `/v1/...` (user) and `/admin/v1/...` (admin) APIs. When reached through the deployed gateway, the routes are prefixed per service (gateway routing is defined in the full-chart repository):
+Services expose `/v1/...` (user) and `/admin/v1/...` (admin) APIs; selected resources also have V2 variants (`/v2/...` and `/admin/v2/...` — applications on Query and audit events on Audit, both 8.8.2+; the non-admin V2 applications endpoint is 9.1.0, unreleased). When reached through the deployed gateway, the routes are prefixed per service (gateway routing is defined in the full-chart repository):
 
 | Service | Gateway route | Service-level path |
 |---------|---------------|--------------------|
 | Runtime Bundle | `/rb` | `/v1`, `/admin/v1` |
-| Query | `/query` | `/v1`, `/admin/v1` |
-| Audit | `/audit` | `/v1`, `/admin/v1` |
+| Query | `/query` | `/v1`, `/v2`, `/admin/v1`, `/admin/v2` |
+| Audit | `/audit` | `/v1`, `/v2`, `/admin/v1`, `/admin/v2` |
 | Notifications GraphQL | `/notifications` | `/graphql`, `/v2/ws/graphql` |
 | Identity Adapter | `/identity-adapter-service` | `/v1` |
 

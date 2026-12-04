@@ -35,7 +35,7 @@ The **activiti-spring-boot-starter** module provides seamless integration of Act
 
 ### Key Features
 
-- **Auto-Configuration**: Zero-configuration startup using Spring Boot 3.x `@AutoConfiguration`
+- **Auto-Configuration**: Zero-configuration startup using Spring Boot 4.x `@AutoConfiguration`
 - **Property Binding**: Externalized configuration under `spring.activiti` prefix
 - **Actuator Integration**: Process engine endpoint via `ProcessEngineEndpoint`
 - **Method Security**: Automatic Spring Security method-level configuration
@@ -74,6 +74,11 @@ The **activiti-spring-boot-starter** module provides seamless integration of Act
                   </DirectoryTree.Dir>
                 </DirectoryTree.Dir>
               </DirectoryTree.Dir>
+              <DirectoryTree.Dir name="resolver">
+                <DirectoryTree.File name="ELResolverAutoConfiguration.java" />
+                <DirectoryTree.File name="EnvironmentVariableELResolver.java" />
+                <DirectoryTree.File name="EnvVar.java" />
+              </DirectoryTree.Dir>
             </DirectoryTree.Dir>
           </DirectoryTree.Dir>
         </DirectoryTree.Dir>
@@ -89,12 +94,13 @@ The **activiti-spring-boot-starter** module provides seamless integration of Act
   </DirectoryTree.Dir>
 </DirectoryTree>
 
-The auto-configuration uses Spring Boot 3.x `@AutoConfiguration` annotation and registers the following in `org.springframework.boot.autoconfigure.AutoConfiguration.imports`:
+The auto-configuration uses Spring Boot 4.x `@AutoConfiguration` annotation and registers the following in `org.springframework.boot.autoconfigure.AutoConfiguration.imports`:
 
 ```text
 org.activiti.spring.boot.ActivitiMethodSecurityAutoConfiguration
 org.activiti.spring.boot.EndpointAutoConfiguration
 org.activiti.spring.boot.ProcessEngineAutoConfiguration
+org.activiti.spring.resolver.ELResolverAutoConfiguration
 ```
 
 ---
@@ -179,7 +185,7 @@ flowchart TD
 
 `ProcessEngineAutoConfiguration` (`org.activiti.spring.boot.ProcessEngineAutoConfiguration`) extends `AbstractProcessEngineAutoConfiguration` and is annotated with:
 
-- `@AutoConfiguration` - Spring Boot 3.x auto-configuration registration
+- `@AutoConfiguration` - Spring Boot 4.x auto-configuration registration
 - `@AutoConfigureAfter(DataSourceAutoConfiguration, TaskExecutionAutoConfiguration)`
 - `@EnableConfigurationProperties(ActivitiProperties.class, AsyncExecutorProperties.class)`
 

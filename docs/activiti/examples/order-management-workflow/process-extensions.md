@@ -73,7 +73,7 @@ Properties define process variables with type safety and validation.
 | `integer` | `Integer` | `650` | Whole numbers |
 | `boolean` | `Boolean` | `true` | True/false |
 | `bigdecimal` | `BigDecimal` | `299.99` | Precise decimals (for currency) |
-| `json` | `Map/List` | `{}` | Complex objects |
+| `json` | `JsonNode` | `{}` | Complex objects |
 | `array` | `List` | `[]` | Arrays of values |
 | `date` | `Date` | `"2024-01-15"` | Date values |
 | `datetime` | `Date` | `"2024-01-15T10:30:00Z"` | DateTime values |
@@ -85,6 +85,7 @@ Properties define process variables with type safety and validation.
 
 ```java
 @Bean
+@ConditionalOnMissingBean(name = "variableTypeMap")
 public Map<String, VariableType> variableTypeMap(ObjectMapper objectMapper,
                                                  DateFormatterProvider dateFormatterProvider) {
     Map<String, VariableType> variableTypeMap = new HashMap<>();
@@ -103,6 +104,8 @@ public Map<String, VariableType> variableTypeMap(ObjectMapper objectMapper,
 }
 ```
 
+> **Note:** the quote above is the 9.0.0 release the examples pin to. In 9.1.0 (unreleased) the map is built from Jackson 3's `JsonMapper` (`tools.jackson.databind.json.JsonMapper`) instead of Jackson 2's `ObjectMapper` — see the [9.1.0 changelog](../../changelog/next.md).
+
 **Variable Type Implementations:**
 - `JavaObjectVariableType` - For primitive types (string, integer, boolean)
 - `BigDecimalVariableType` - For precise decimal calculations
@@ -111,9 +114,10 @@ public Map<String, VariableType> variableTypeMap(ObjectMapper objectMapper,
 
 ### Order Management Process Variables
 
+The properties fall into three groups: input variables (required at start), intermediate variables (set during the process), and output variables (final results).
+
 ```json
 "properties": {
-  // Input variables (required at start)
   "orderId-id": {
     "id": "orderId-id",
     "name": "orderId",
@@ -149,8 +153,7 @@ public Map<String, VariableType> variableTypeMap(ObjectMapper objectMapper,
     "required": true,
     "value": []
   },
-  
-  // Intermediate variables (set during process)
+
   "customerValid-id": {
     "id": "customerValid-id",
     "name": "customerValid",
@@ -193,8 +196,7 @@ public Map<String, VariableType> variableTypeMap(ObjectMapper objectMapper,
     "required": false,
     "value": false
   },
-  
-  // Output variables (final results)
+
   "trackingNumber-id": {
     "id": "trackingNumber-id",
     "name": "trackingNumber",

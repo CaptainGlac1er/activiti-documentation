@@ -322,7 +322,7 @@ public class SecurityConfig {
     
     @Bean
     public SecurityManager securityManager() {
-        return new SpringSecurityManager(
+        return new LocalSpringSecurityManager(
             securityContextPrincipalProvider(),
             principalIdentityProvider(),
             principalGroupsProvider(),
@@ -331,6 +331,10 @@ public class SecurityConfig {
     }
 }
 ```
+
+:::note
+`LocalSpringSecurityManager` (package `org.activiti.core.common.spring.security`) is auto-configured by `ActivitiSpringSecurityAutoConfiguration` with `@ConditionalOnMissingBean`, so you only need to define this bean manually to override the default security setup.
+:::
 
 ---
 
@@ -822,9 +826,9 @@ definitions.forEach(d ->
 
 ```text
 - Activiti Version: 9.0.0
-- Java Version: 17.0.1
+- Java Version: 25
 - Database: PostgreSQL 14
-- Spring Boot Version: 3.1.0
+- Spring Boot Version: 3.5.7
 - Issue Description: [Clear description]
 - Steps to Reproduce: [Numbered steps]
 - Expected Behavior: [What should happen]

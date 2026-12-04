@@ -51,7 +51,7 @@ Cloud is a platform, not a dependency. Before committing, verify the runtime pre
 | Keycloak | A realm issuing bearer tokens (source default realm `activiti`; the local install script defaults it to `alfresco`) with the `activiti-keycloak` client and a client secret; every service validates tokens from it |
 | API gateway | The single entry point; routes by path prefix (`/rb`, `/query`, `/audit`, ...) and enforces the role-based URL constraints |
 | Databases | One per read/write owner: engine database (runtime bundle), query database (query service), audit database (audit service), plus the messages service store |
-| Toolchain | Java 25 and Maven to build bundles and connectors (the platform runs Spring Boot 3.5.7); `kubectl`, `helm`, `yq`, `git` for the deployment |
+| Toolchain | Java 25 and Maven to build bundles and connectors (the 9.1.0 development line runs Spring Boot 4.0.9; the 9.0.0 release ran 3.5.7); `kubectl`, `helm`, `yq`, `git` for the deployment |
 
 The full stack can be stood up locally in one command — [Local Development Setup](local-setup.md) is a good trial before committing to the architecture.
 
@@ -139,7 +139,7 @@ The implications:
 
 - A Cloud deployment runs exactly engine 9.0.0 semantics. When you verify an engine API, attribute, or BPMN behavior against the platform, check the engine's `9.0.0` tag — not the engine HEAD, which is already ahead.
 - New engine features (9.1.x) reach standalone users first; Cloud users receive them with a future cloud platform release. If a roadmap item depends on an engine feature newer than 9.0.0, plan for the platform release that carries it.
-- The platform's own toolchain is pinned too: Java 25, Spring Boot 3.5.7 — a bundle or connector you build must match.
+- The platform's own toolchain is pinned too: Java 25, Spring Boot 4.0.9 on the 9.1.0 development line (3.5.7 in the 9.0.0 release) — a bundle or connector you build must match.
 
 ## Migration checklist
 

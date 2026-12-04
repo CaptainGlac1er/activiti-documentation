@@ -522,7 +522,39 @@ Implement comprehensive tests to ensure workflow reliability.
 
 ### Unit Tests
 
-Test business logic with mocked dependencies:
+Test business logic with mocked dependencies. The service under test wraps Activiti's `NotFoundException` in a domain exception, so callers do not depend on the API layer:
+
+```java
+@Service
+public class WorkflowService {
+
+    private final ProcessRuntime processRuntime;
+
+    public WorkflowService(ProcessRuntime processRuntime) {
+        this.processRuntime = processRuntime;
+    }
+
+    public ProcessInstance startProcess(String processDefinitionKey, Map<String, Object> variables) {
+        try {
+            return processRuntime.start(new StartProcessPayloadBuilder()
+                .withProcessDefinitionKey(processDefinitionKey)
+                .withVariables(variables)
+                .build());
+        } catch (NotFoundException e) {
+            throw new BusinessException("Failed to start process '" + processDefinitionKey + "'", e);
+        }
+    }
+}
+
+public class BusinessException extends RuntimeException {
+
+    public BusinessException(String message, Throwable cause) {
+        super(message, cause);
+    }
+}
+```
+
+Then mock the runtimes and verify the service:
 
 ```java
 @ExtendWith(MockitoExtension.class)

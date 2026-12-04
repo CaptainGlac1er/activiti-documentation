@@ -105,24 +105,25 @@ Bindings are declared in code (`@OutputBinding`/`@InputBinding` channel interfac
 
 | Binding | Default destination | Override | Scope | Producer | Consumer |
 |---------|--------------------|----------|-------|----------|----------|
-| `auditProducer` | `engineEvents` | `ACT_RB_AUDIT_PRODUCER_DEST` | — | runtime bundle (event module) | query, audit, notifications-graphql |
-| `auditProducerIncidents` | `engineEvents` | `ACT_RB_AUDIT_PRODUCER_INCIDENTS_DEST` | — | runtime bundle (incident events) | query, audit, notifications-graphql |
+| `auditProducer` | `engineEvents` | `ACT_RB_AUDIT_PRODUCER_DEST` | — | runtime bundle (event module) | query, audit |
+| `auditProducerIncidents` | `engineEvents` | `ACT_RB_AUDIT_PRODUCER_INCIDENTS_DEST` | — | runtime bundle (incident events) | query, audit |
 | `queryConsumer` | `engineEvents` | `ACT_QUERY_CONSUMER_DEST` | — | — | query service |
 | `auditConsumer` | `engineEvents` | `ACT_AUDIT_CONSUMER_DEST` | — | — | audit service |
-| `graphQLEngineEventsConsumerSource` | `engineEvents` | — | — | — | notifications-graphql service |
+| `queryEventsProducer` / `graphQLEngineEventsConsumerSource` | `queryEvents` | `ACT_QUERY_EVENTS_DEST` (producer side) | — | query service | notifications-graphql service |
 | `signalProducer` / `signalConsumer` | `signalEvent` | `ACT_RB_SIG_EVT_DEST` | — | runtime bundle (subscriptions) | runtime bundle |
 | `commandConsumer` | `commandConsumer` | `ACT_RB_COMMAND_CONSUMER_DEST` | `activiti.cloud.application.name` | runtime gateway, messages service, external callers | runtime bundle (group: `spring.application.name`) |
-| `commandResults` | `commandResults` | `ACT_RB_CMD_RES_DEST` | `activiti.cloud.application.name` | runtime bundle | runtime gateway (`ProcessRuntimeGatewayResults`) |
+| `commandResults` | `commandResults` | `ACT_RB_COMMAND_RESULTS_DEST` | `activiti.cloud.application.name` | runtime bundle | runtime gateway (`ProcessRuntimeGatewayResults`) |
 | `messageEventsOutput` | `messageEvents` | `ACT_RB_MSG_EVT_DEST` | `activiti.cloud.application.name` | runtime bundle (messages-events) | messages service (group `messages`) |
 | `messageConnectorInput` | `messageEvents` | — | `activiti.cloud.application.name` | — | messages service |
 | `asyncExecutorJobsOutput` / `asyncExecutorJobsInput` | `asyncExecutorJobs` | `ACT_RB_ASYNC_JOB_EXEC_DEST` | `activiti.cloud.application.name` | message-based job manager | async job executor inside the runtime bundle |
 | `integrationResultsConsumer` | `integrationResult` | `ACT_INT_RES_CONSUMER` | `spring.application.name` (runtime bundle) | connectors | runtime bundle (connectors module) |
 | `integrationErrorsConsumer` | `integrationError` | `ACT_INT_ERR_CONSUMER` | `spring.application.name` (runtime bundle) | connectors | runtime bundle (connectors module) |
+| `connectorIncidentConsumer` | `connectorIncident` | — | — | — | runtime bundle (connectors module; group `ACT_RB_APP_NAME` / `spring.application.name`) |
 | connector inputs (e.g. `example-connector`) | per connector (e.g. `mealsConnector`, `rest.GET`) | `spring.cloud.stream.bindings.<channel>.destination` | — | runtime bundle (integration requests) | connector applications |
 
 Notes:
 
-- The `commandConsumer`/`commandResults` pair is a request/reply channel: the runtime gateway publishes commands to `commandConsumer_<appName>` and reads replies from `commandResults_<appName>` (reply timeout `activiti.cloud.process-runtime-gateway.reply-timeout`, default 30 seconds). The messages service uses the same `commandConsumer_<appName>` destination to deliver correlated messages to a process instance.
+- The `commandConsumer`/`commandResults` pair is a request/reply channel: the runtime gateway publishes commands to `commandConsumer_<appName>` and reads replies from `commandResults_<appName>` (reply timeout `activiti.cloud.process-runtime-gateway.reply-timeout`, default 30 seconds). The messages service uses the same `commandConsumer_<appName>` destination to deliver correlated messages to a process instance. Note the two configuration layers for the reply channel: the `commandResults` **channel binding** uses `ACT_RB_COMMAND_RESULTS_DEST` (`command-endpoint-channels.properties`), while the destination **registry** entry uses the separate `ACT_RB_CMD_RES_DEST` variable (`activiti-cloud-messaging.properties`) — see [Custom read models](../extension/custom-read-models.md#other-streams-worth-consuming).
 - For integration flows, the runtime bundle resolves the concrete result/error destinations at request time and embeds them in the `IntegrationRequest` payload (`resultDestination`, `errorDestination`), so a connector always replies exactly where the runtime bundle listens.
 - `engineEvents` and `signalEvent` are shared by many consumers with no scope; each consumer joins the destination with its own consumer group (`query`, `audit`, ...).
 
@@ -189,7 +190,7 @@ sequenceDiagram
     participant C as Client
     participant RB as Runtime Bundle
     participant DB as Engine DB
-    participant MQ as Broker - engineEvents
+    participant MQ as Broker - engineEvents / queryEvents
     participant Q as Query Service
     participant A as Audit Service
     participant G as Notifications GraphQL
@@ -201,8 +202,9 @@ sequenceDiagram
     Note over RB,MQ: publish is transactional - event exists only if the DB commit succeeded
     MQ-->>Q: deliver to group query
     MQ-->>A: deliver to group audit
-    MQ-->>G: deliver to graphQLEngineEventsConsumerSource
     Q->>Q: upsert read model (keyed by entity id)
+    Q->>MQ: republish to queryEvents after the query DB commit (queryEventsProducer)
+    MQ-->>G: deliver to graphQLEngineEventsConsumerSource (queryEvents)
     A->>A: append audit entry with actor
     G-->>C: push EngineEvent via GraphQL subscription
     C->>Q: GET /v1/process-instances/{id}

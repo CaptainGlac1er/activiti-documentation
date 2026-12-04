@@ -28,7 +28,7 @@ public interface Connector extends Function<IntegrationContext, IntegrationConte
 }
 ```
 
-**IntegrationContext Methods (22 total):**
+**IntegrationContext Methods (23 total):**
 - `getInBoundVariables()` - Read all input variables as `Map<String, Object>`
 - `getInBoundVariable(String name)` - Access specific input variable with type inference
 - `getInBoundVariable(String name, Class<T> type)` - Access specific input variable with explicit type
@@ -41,6 +41,7 @@ public interface Connector extends Function<IntegrationContext, IntegrationConte
 - `getExecutionId()`, `getProcessDefinitionId()`, `getProcessDefinitionKey()`, `getProcessDefinitionVersion()` - Definition metadata
 - `getBusinessKey()`, `getConnectorType()` - Connector configuration
 - `getAppVersion()`, `getClientId()`, `getClientName()`, `getClientType()` - Client metadata
+- `hasEphemeralVariables()` - Whether any inbound variable is ephemeral (not persisted)
 
 ---
 

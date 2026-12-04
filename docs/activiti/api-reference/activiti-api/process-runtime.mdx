@@ -172,6 +172,10 @@ ProcessDefinition processDefinition(String processDefinitionId);
 **Parameters**:
 - `processDefinitionId`: Full ID (e.g., "order:1:abc123") or key
 
+:::info[Resolution order]
+The argument is matched as **either an exact process definition id or a key**. The query keeps only the **latest version of a definition belonging to the latest deployment** — so passing an older version's id returns the latest version of that definition. A definition whose application version differs from the latest deployment is rejected with `UnprocessableEntityException` ("belongs to a different application version"). To resolve a definition by exact id at any version, use `ProcessAdminRuntime`.
+:::
+
 **Returns**:
 - `ProcessDefinition`: The process definition metadata
 

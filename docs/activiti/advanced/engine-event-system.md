@@ -126,14 +126,14 @@ flowchart LR
 
 | Interface | Extends | Key Properties |
 |-----------|---------|----------------|
-| `ActivitiEvent` | — | Execution ID, process instance ID, process definition ID |
+| `ActivitiEvent` | — | Execution ID, process instance ID, process definition ID, `getCommandId()` (groups all events fired within the same engine command; 9.1.0) |
 | `ActivitiEntityEvent` | `ActivitiEvent` | Entity reference via `getEntity()` |
 | `ActivitiActivityEvent` | `ActivitiEvent` | Activity ID, activity name, activity type, behavior class |
 | `ActivitiSequenceFlowTakenEvent` | `ActivitiEvent` | Source/target activity IDs and sequence flow ID |
 | `ActivitiVariableEvent` | `ActivitiEvent` | `getVariableName()`, `getVariableValue()`, `getVariableType()` (returns `VariableType`), task ID |
 | `ActivitiVariableUpdatedEvent` | `ActivitiVariableEvent` | `getVariablePreviousValue()` |
 | `ActivitiExceptionEvent` | — | `getCause()` returns the `Throwable` that caused the event |
-| `ActivitiProcessStartedEvent` | `ActivitiEntityWithVariablesEvent` | `getNestedProcessInstanceId()`, `getNestedProcessDefinitionId()` |
+| `ActivitiProcessStartedEvent` | `ActivitiEntityWithVariablesEvent` | `getNestedProcessInstanceId()`, `getNestedProcessDefinitionId()`, `getLinkedProcessInstanceId()`, `getLinkedProcessInstanceType()` (9.1.0) |
 | `ActivitiErrorEvent` | `ActivitiActivityEvent` | `getErrorCode()`, `getErrorId()` |
 | `ActivitiMessageEvent` | `ActivitiActivityEvent` | `getMessageName()`, `getMessageCorrelationKey()`, `getMessageData()` |
 | `ActivitiSignalEvent` | `ActivitiActivityEvent` | `getSignalName()`, `getSignalData()` |

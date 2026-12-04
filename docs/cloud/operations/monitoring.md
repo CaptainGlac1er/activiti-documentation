@@ -33,7 +33,7 @@ These are property-source defaults — any service can override them in its own 
 | Runtime bundle | `activiti-cloud-starter-runtime-bundle` | yes |
 | Query | `activiti-cloud-starter-query`, `-query-rest`, `-query-consumer` | yes (all three) |
 | Audit | `activiti-cloud-starter-audit`, `-audit-rest`, `-audit-consumer` | yes (all three) |
-| Messages | `activiti-cloud-starter-messages-jdbc` / `-hazelcast` / `-redis` | yes (via the `activiti-cloud-starters-messages` parent) |
+| Messages | `activiti-cloud-starter-messages-jdbc` / `-redis` | yes (via the `activiti-cloud-starters-messages` parent) |
 | Notifications GraphQL | `activiti-cloud-starter-notifications-graphql` | yes |
 | Connector | `activiti-cloud-starter-connector` | yes |
 | Identity adapter | (no platform starter) | **no** — the [example app](../services/identity-adapter.md) adds `spring-boot-starter-actuator` directly |
@@ -95,7 +95,7 @@ For the services with the rule, the practical result: **health and info are prob
 
 ### Consumer lag — the primary read-side health signal
 
-The read side (query, audit, notifications) is a projection of the `engineEvents` stream: a consumer that stops processing does not stop processes — it just stops seeing them. Consumer lag is therefore the first thing to alert on, and the most informative signal in the whole platform (the same stands for any [custom consumer](../extension/custom-read-models.md#production-notes)).
+The read side (query, audit, notifications) is a projection of the engine event stream (`engineEvents`, republished as `queryEvents` for the GraphQL service): a consumer that stops processing does not stop processes — it just stops seeing them. Consumer lag is therefore the first thing to alert on, and the most informative signal in the whole platform (the same stands for any [custom consumer](../extension/custom-read-models.md#production-notes)).
 
 The bindings to watch (names from the [destination topology](../architecture/event-driven.md#destination-topology)):
 
@@ -103,7 +103,7 @@ The bindings to watch (names from the [destination topology](../architecture/eve
 |---|---|---|---|
 | Query service | `queryConsumer` | `engineEvents` | `query` |
 | Audit service | `auditConsumer` | `engineEvents` | `audit` |
-| Notifications GraphQL | `graphQLEngineEventsConsumerSource` | `engineEvents` | none set (anonymous queue) |
+| Notifications GraphQL | `graphQLEngineEventsConsumerSource` | `queryEvents` | none set (anonymous queue) |
 | Runtime bundle — commands | `commandConsumer` | `commandConsumer_<appName>` | `spring.application.name` |
 | Runtime bundle — async jobs | `asyncExecutorJobsInput` | `asyncExecutorJobs_<appName>` | `spring.application.name` |
 | Runtime bundle — connector results | `integrationResultsConsumer` / `integrationErrorsConsumer` | `integrationResult_<serviceName>` / `integrationError_<serviceName>` | `spring.application.name` |

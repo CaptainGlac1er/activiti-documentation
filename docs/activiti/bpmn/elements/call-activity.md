@@ -136,6 +136,21 @@ Variable mapping for call activities can be configured via `<activiti:in>`/`<act
 </callActivity>
 ```
 
+**Variable mapping with multi-instance (9.1.0+):** per-iteration outputs are collected into the call activity's result collection:
+
+- **Explicit outputs** — a `mappings` entry for the call activity works as usual; each iteration's outputs are aggregated per element (AAE-25705).
+- **Category-based automatic mapping** (AAE-46367) — when the call activity has **no** explicit `outputs`, the engine automatically maps the properties of the *called* process's extension file whose `category` is `output` or `input/output` (case-insensitive; ephemeral properties are excluded), so no mapping block is needed for the common case:
+
+  ```json
+  {
+    "properties": {
+      "reviewResult": { "name": "reviewResult", "type": "string", "category": "output" }
+    }
+  }
+  ```
+
+- **No internal-variable leakage** — the multi-instance collection element variable (e.g. `item`) and the loop index variable do not leak into result entries unless explicitly mapped as outputs (AAE-46367).
+
 ### Execution Listeners
 
 ```xml

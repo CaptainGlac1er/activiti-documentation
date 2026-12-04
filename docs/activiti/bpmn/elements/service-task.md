@@ -740,7 +740,7 @@ Configure retry policies for failed jobs:
 - `R5/PT1M` - Retry 5 times with 1 minute interval
 - `R3/PT5M` - Retry 3 times with 5 minute interval
 
-> **Note:** Only a single-phase `R[<n>]/ISO-8601` duration (or a cron expression) is supported — the engine splits the cycle on `/` only. Chained phases separated by `;` (e.g., `R3/PT5M;R2/PT30M`) are **not** supported and fail at runtime with `failedJobRetryTimeCylcle has wrong format`.
+> **Note:** Only a single-phase `R[<n>]/ISO-8601` duration is supported — the engine splits the cycle on `/` only, and `DurationHelper` requires the duration to start with `P` (cron expressions are **not** accepted; they belong to `<timeCycle>` timer definitions). Chained phases separated by `;` (e.g., `R3/PT5M;R2/PT30M`) are **not** supported and fail at runtime with `failedJobRetryTimeCylcle has wrong format` (spelling as in the engine message).
 
 ### Skip Expression
 
@@ -1357,7 +1357,7 @@ public class PaymentServiceTest {
 
 ### Pattern 3: Compensation
 
-> **Note:** The engine parses the standard BPMN `isForCompensation` attribute on all activities (including service tasks). It is **required** on the compensation handler — the task that performs the undo. Without it, the engine fails with `Compensation activity could not be found (or it is missing 'isForCompensation="true"')`.
+> **Note:** The engine parses the standard BPMN `isForCompensation` attribute on all activities (including service tasks). It is **required** on the compensation handler — the task that performs the undo. Without it, the engine fails with `Compensation activity could not be found (or it is missing 'isForCompensation="true"'`.
 
 ```xml
 <!-- The activity being compensated -->

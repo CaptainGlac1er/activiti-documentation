@@ -8,7 +8,7 @@ description: "The event and message backbone that routes BPMN message events bet
 
 # Messages Service
 
-**Module:** `activiti-cloud-messages-service` (Activiti Cloud 9.0.0, Spring Boot 3.5.7)
+**Module:** `activiti-cloud-messages-service` (Activiti Cloud 9.1.0 development line, Spring Boot 4.0.9)
 
 The messages service is the messaging backbone for BPMN message-based process coordination. It routes message events — for example "a message was thrown" or "a waiting subscription was cancelled" — between the places that produce them (runtime bundle engines, connectors) and the places that consume them (engine command endpoints, downstream services), without those consumers needing to know about each other or about the transport in between.
 
@@ -41,7 +41,7 @@ The producer stamps every outgoing message with a `messageEventOutputDestination
 
 ## Architecture
 
-The service is built on Spring Integration and Spring Cloud Stream (managed by the Spring Cloud 2025.0.0 BOM). The core auto-configuration is `MessagesCoreAutoConfiguration` (`org.activiti.cloud.services.messages.core.config`), which enables integration, integration management, and transaction management, and wires the flow below.
+The service is built on Spring Integration and Spring Cloud Stream (managed by the Spring Cloud 2025.1.4 BOM on the 9.1.0 development line). The core auto-configuration is `MessagesCoreAutoConfiguration` (`org.activiti.cloud.services.messages.core.config`), which enables integration, integration management, and transaction management, and wires the flow below.
 
 ```mermaid
 flowchart TD
@@ -62,7 +62,7 @@ flowchart TD
         CR["Correlations\ncorrelationId =\nappName:name[:correlationKey]"]
         TR["Transform\nJSON -> MessageEventPayload"]
         AG["MessageConnectorAggregator\n(group store, release strategy,\nhandler advice)"]
-        ST[("MessageGroupStore\nSimpleMessageStore / JDBC /\nRedis / Hazelcast")]
+        ST[("MessageGroupStore\nSimpleMessageStore / JDBC / Redis")]
         RO["CommandConsumerMessageRouter\nrouted by messageEventOutputDestination"]
         OUT["messageConnectorOutput\n(MessageConnectorSource,\nfallback)"]
     end
@@ -166,16 +166,16 @@ The core ships an in-memory default; each starter replaces the `MessageGroupStor
 | Starter (Maven artifact) | Beans provided | Durability |
 |--------------------------|----------------|------------|
 | — (none; core default) | `SimpleMessageStore`, `SimpleMetadataStore`, `DefaultLockRegistry`, `PseudoTransactionManager` | None — single-instance, in-memory |
-| `activiti-cloud-starter-messages-hazelcast` | `HazelcastMessageStore`, `HazelcastMetadataStore`, `HazelcastLockRegistry`, `HazelcastTransactionManager` (CP subsystem, member count 3) | Distributed in-memory, shared across instances |
 | `activiti-cloud-starter-messages-jdbc` | `JdbcMessageStore` (table prefix from `message-store-entity`), `JdbcMetadataStore`, `JdbcLockRegistry` (via `DefaultLockRepository`) | Durable in any JDBC database; schema auto-initialized (`spring.integration.jdbc.initialize-schema=always`) |
 | `activiti-cloud-starter-messages-redis` | `RedisMessageStore`, `RedisMetadataStore`, `RedisLockRegistry` | Durable in Redis; enables transaction support on the `RedisTemplate` |
+
+> **Note:** a Hazelcast starter (`activiti-cloud-starter-messages-hazelcast`) shipped through 9.0.0 but was removed as unused in 9.1.0 (AAE-57368). Deployments that used it should migrate to the JDBC or Redis backend.
 
 ### Choosing a backend
 
 - **In-memory default** — single-instance deployments and tests only. Groups are lost on restart; do not use it when multiple engine instances coordinate messages.
 - **JDBC** — the safest general choice when you already run a relational database for the query/history services: durable, transactional, and easy to inspect (plain tables). Slightly higher latency than in-memory stores.
 - **Redis** — good middle ground: shared, fast, and simple to operate; a natural fit when Redis is already part of the platform.
-- **Hazelcast** — best when you want a self-contained, peer-to-peer in-memory store with a CP (consistent) subsystem for locks, and no separate database or cache cluster to run. It forms its own member cluster, so plan network access between instances.
 
 Every backend must be shared by **all** instances that coordinate messages (multiple runtime bundles included); a group that one instance wrote must be visible to the instance that receives the matching event.
 
@@ -254,5 +254,5 @@ activiti:
 The test suite exercises the flow end to end:
 
 - **`services/tests`** (`AbstractMessagesCoreIntegrationTests`) — with the test binder: start-before-sent and sent-before-start ordering, buffered waiting messages with `MESSAGE_RECEIVED`, `StartMessagePayload`/`ReceiveMessagePayload` emission, subscription cancellation, idempotent duplicate discard, filter discard, error channel, control bus stop/start, transaction failure, and 100 concurrent events.
-- **Starter tests** — the same suite runs against `JdbcMessageStore` (H2), `RedisMessageStore` (Testcontainers Redis), and `HazelcastMessageStore` (embedded 3-member CP cluster).
+- **Starter tests** — the same suite runs against `JdbcMessageStore` (H2 unit tests, PostgreSQL integration tests) and `RedisMessageStore` (Testcontainers Redis).
 - **`integration-tests`** — real-broker integration tests (RabbitMQ, Keycloak, PostgreSQL containers): deployment-time `START_MESSAGE_DEPLOYED` events, throw/catch with intermediate/boundary/event-subprocess message events, 10-process-instance concurrency, subscription cancellation, the function-router variant (`activiti.cloud.messaging.function-router.enabled=true`), and two runtime bundles coordinating messages across applications (`MultipleRbMessagesIT`).

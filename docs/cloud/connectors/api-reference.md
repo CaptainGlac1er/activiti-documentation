@@ -8,7 +8,7 @@ description: "Lookup reference for the connector programming API: ConsumerConnec
 
 # Connector API Reference
 
-**Modules:** `activiti-cloud-starter-connector` (payload model, builders, senders) and `activiti-cloud-service-messaging-config` (the functional binding API, package `org.activiti.cloud.common.messaging.functional`) — Activiti Cloud 9.0.0, Spring Boot 3.5.7
+**Modules:** `activiti-cloud-starter-connector` (payload model, builders, senders) and `activiti-cloud-service-messaging-config` (the functional binding API, package `org.activiti.cloud.common.messaging.functional`) — Activiti Cloud 9.1.0 development line, Spring Boot 4.0.9
 
 This page is the API reference for the connector programming surface: the functional interfaces a connector bean implements, the `@ConnectorBinding` annotation, the `IntegrationRequest` payload and its headers, the result/error builders and senders, destination resolution, the error path, and the retry properties. It is a lookup, not a tutorial — the [Connectors Overview](overview.md), [Inbound Connectors](inbound.md), [Outbound Connectors](outbound.md), and [Building a Custom Connector App](../extension/custom-connectors.md) pages contain the working examples this reference points to.
 

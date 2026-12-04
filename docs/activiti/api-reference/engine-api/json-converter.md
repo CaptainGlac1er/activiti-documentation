@@ -502,8 +502,8 @@ The resulting `BpmnModel` can be passed to `BpmnXMLConverter` to generate BPMN 2
 The complete pipeline from editor JSON to a deployed process definition:
 
 ```java
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 import org.activiti.bpmn.converter.BpmnXMLConverter;
 import org.activiti.bpmn.model.BpmnModel;
@@ -517,8 +517,8 @@ import java.nio.file.Paths;
 
 // 1. Read the editor JSON produced by the modeler
 byte[] jsonBytes = Files.readAllBytes(Paths.get("model.json"));
-ObjectMapper objectMapper = new ObjectMapper();
-JsonNode editorJson = objectMapper.readTree(jsonBytes);
+JsonMapper jsonMapper = JsonMapper.builder().build();
+JsonNode editorJson = jsonMapper.readTree(jsonBytes);
 
 // 2. Editor JSON -> BpmnModel
 BpmnJsonConverter jsonConverter = new BpmnJsonConverter();

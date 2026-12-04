@@ -76,6 +76,10 @@ Error handling in Activiti allows you to **gracefully manage exceptions** and **
 
 ## Error Boundary Events
 
+:::info[Output mappings]
+With process extensions, an error boundary's output mappings can copy the caught error's context into process variables — see [Error Boundary Output Mappings](./process-extensions.md#error-boundary-output-mappings).
+:::
+
 ### 1. Interrupting Error Boundary Event
 
 Stops the activity and transfers control to error handler:

@@ -135,19 +135,23 @@ public abstract class AbstractSecurityManager implements SecurityManager {
 - Simplifies custom implementations
 
 **Implementation Example** (Spring Security):
+
+The `org.activiti.core.common.spring.security` package provides `LocalSpringSecurityManager` — a thin wrapper around the Spring Security context holder — along with default providers. `ActivitiSpringSecurityAutoConfiguration` wires them up (each with `@ConditionalOnMissingBean`, so you only define them manually to override):
+
 ```java
-@Component
-public class SpringSecurityManager extends AbstractSecurityManager {
-    public SpringSecurityManager() {
-        super(
-            new SpringSecurityContextProvider(),
-            new SpringPrincipalIdentityProvider(),
-            new SpringPrincipalGroupsProvider(),
-            new SpringPrincipalRolesProvider()
-        );
-    }
-}
+SecurityManager securityManager = new LocalSpringSecurityManager(
+    new LocalSpringSecurityContextPrincipalProvider(),
+    new AuthenticationPrincipalIdentityProvider(),
+    new AuthenticationPrincipalGroupsProvider(
+        new SimpleGrantedAuthoritiesResolver(),
+        new SimpleGrantedAuthoritiesGroupsMapper()),
+    new AuthenticationPrincipalRolesProvider(
+        new SimpleGrantedAuthoritiesResolver(),
+        new SimpleGrantedAuthoritiesRolesMapper())
+);
 ```
+
+To build a fully custom implementation, extend `AbstractSecurityManager` and pass your own four providers (`SecurityContextPrincipalProvider`, `PrincipalIdentityProvider`, `PrincipalGroupsProvider`, `PrincipalRolesProvider`) to its constructor.
 
 ### Principal Providers
 

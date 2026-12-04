@@ -105,6 +105,8 @@ The [query service](../services/query.md) projects `APPLICATION_DEPLOYED` events
 |---|---|---|---|
 | GET | `/v1/applications` | `/query/v1/applications` | Paged list of applications. QueryDSL predicates on `id`, `name`, `version` (string equality), plus the standard pagination parameters. |
 | GET | `/admin/v1/applications` | `/query/admin/v1/applications` | The same query; the `/admin/*` pattern requires `ACTIVITI_ADMIN` instead of `ACTIVITI_USER`. There is no per-user visibility filter on the application entity — both endpoints return the same rows. |
+| GET | `/v2/applications` | `/query/v2/applications` | V2 non-admin applications (9.1.0, unreleased — AAE-56060). |
+| GET | `/admin/v2/applications` | `/query/admin/v2/applications` | V2 applications admin endpoint with pagination and sorting (8.8.2+ — AAE-55743). |
 
 (Through the deployed gateway the routes are prefixed per service — see [API Routes](../deployment/reference.md#api-routes).)
 
@@ -178,12 +180,12 @@ Once the rollback has settled you can move forward again: bump `application.vers
 
 ## Behavior baseline: the acceptance scenario
 
-The platform ships a Serenity/j-behave story that pins this behavior against a deployed cluster: `activiti-cloud-acceptance-scenarios/runtime-acceptance-tests/src/main/resources/stories/runtime-bundle/application-action.story` (steps in `ApplicationActions`), with two scenarios:
+The platform ships a Playwright acceptance spec that pins this behavior against a deployed cluster: `activiti-cloud-acceptance-tests-playwright/tests/runtime/application-action.spec.ts`, with two scenarios:
 
-- **"application deployed events are saved in audit"** — after the services start, the audit service holds an `APPLICATION_DEPLOYED` event whose deployment entity has version `1`.
-- **"getting applications"** — `GET /v1/applications` on the query service returns exactly one application, named `default-app` (the example bundle's `activiti.cloud.application.name`).
+- **"application deployed events are saved in audit"** — after the services start, the audit service returns the `APPLICATION_DEPLOYED` events emitted by the example bundle's deployment announcement.
+- **"getting applications"** — the query service's applications list contains the application named `default-app` (the example bundle's `activiti.cloud.application.name`).
 
-Use this story as the behavior baseline when you change bundle identity or versioning: if it passes, the deployment announcement and the application read model are working end to end.
+Use this spec as the behavior baseline when you change bundle identity or versioning: if it passes, the deployment announcement and the application read model are working end to end.
 
 ## Related
 

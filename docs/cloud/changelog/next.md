@@ -2,47 +2,42 @@
 slug: /cloud/changelog/next
 title: "9.1.0 (unreleased)"
 sidebar_label: "9.1.0 (unreleased)"
-description: "Changes currently staged on the Activiti Cloud develop branch for the next release (9.1.0): orphaned integration recovery, audit consumer channel partitioning, and several OOM fixes."
+description: "Changes currently staged on the Activiti Cloud develop branch for the next release (9.1.0): Hazelcast message-store removal, Cloudsmith-only Maven deploy, V2 non-admin applications, admin task release, service-task type exposure, and error-boundary output mapping."
 ---
 
 # Version 9.1.0 (unreleased)
 
-The changes below are currently staged on the `develop` branch of `activiti-cloud` for the next release, version `9.1.0`. This page is a point-in-time snapshot — **last checked at commit `c21c60f688` (2026-08-12)** — and the final release content may differ.
+The changes below are currently staged on the `develop` branch of `activiti-cloud` for the next release, version `9.1.0`. This page is a point-in-time snapshot — **last checked at commit `a6ccc9b5fb` (2026-12-03)** — and the final release content may differ.
 
-As with the [engine 9.1.0 release](/docs/changelog/next), the cloud platform inherits the engine baseline changes: Spring Boot 4.0, Jackson 3 for JSON handling, and Java 25.
+The platform baseline is already in place: Spring Boot 4.0.9, Spring Framework 7.0.9 (pinned for CVE-2026-47884 / CVE-2026-47890), Java 25, and the dual Jackson 3 / Jackson 2 stack all shipped with [8.8.1](./v8-8-1.md) and [8.8.2](./v8-8-2.md). Everything listed here is new on top of that baseline.
 
 ## Breaking Changes & Mitigations
 
-- **Process variable history no longer persisted in the Query service** — the query-service stopped persisting the history of process variable changes, so historic variable values are no longer available from the Query service. **Mitigation:** if you rely on variable history, read it from the Audit service or persist it in your own read model.
-- **Orphaned integration recovery threshold** — integrations are only considered orphaned after **3 hours** (previously a shorter window), with clearer error messages. **Mitigation:** monitoring that expects faster recovery should account for the 3-hour threshold.
-- **Spring Boot 4.0 baseline** (inherited from the engine 9.1.0 dependency upgrades). **Mitigation:** review the Spring Boot 3 to 4 migration guide if you pin Spring dependencies yourself.
+- **Hazelcast message-store starter removed** — `activiti-cloud-starter-messages-hazelcast` and its `HazelcastMessageStore` auto-configuration have been removed as unused (AAE-57368). **Mitigation:** use the JDBC or Redis message-store backends instead (see [Messages Service — Backends](../services/messages.md#backends)); deployments that depended on the Hazelcast starter must migrate their `MessageGroupStore` configuration.
+- **Maven deploy is Cloudsmith-only** — the Nexus deploy is removed; `maven-deploy` publishes to Cloudsmith only, and a pull-through mirror is configured for all repositories except `activiti-releases` / `activiti-snapshots` (AAE-55511). Cloudsmith publishing and consumption was introduced in [8.8.2](./v8-8-2.md). **Mitigation:** update your Maven repository configuration if your build still points at the old repositories.
 
 ## New Features
 
-- **Orphaned integration recovery** — the Runtime Bundle detects integrations (service tasks / connector calls) whose owning process instance or transaction was lost, and recovers them instead of leaving the process stuck.
-- **Audit consumer channel partitioning** — audit message processing in the Audit service consumer is partitioned across channels to improve throughput on busy instances.
-- **Graceful shutdown for the partitioned query consumer** — the Query consumer drains in-flight messages before shutting down.
-- **Pre-provisioned connector event bus** — the connector event bus is provisioned from configuration at startup instead of on first use.
-- **Connector binding timeout error handler** — connector bindings support a configurable timeout error handler for integration results.
-- **Task endpoint logging** — the task REST endpoints log requests for easier troubleshooting.
+- **Output mapping for error boundary events** — error boundary events support output mappings, and `SignalBehaviourConfigurer` was renamed to `CloudBehaviorFactoryMappingConfigurer` in the cloud engine auto-configuration (AAE-53163). **Note:** if you customize behavior-factory mappings programmatically, update the configurer class name.
+- **Service task type in the service task list response** — admin service task listings expose the service task type, and service task lists can be sorted by it (AAE-53304, AAE-56821).
+- **V2 non-admin applications endpoints** — complementing the V2 applications admin endpoint that shipped in [8.8.2](./v8-8-2.md) (AAE-55743), V2 non-admin applications endpoints are added (AAE-56060).
+- **Admin endpoint for releasing assigned tasks** — administrators can release tasks that are assigned back to the candidate pool (AAE-52558).
+- **Ephemeral flag resolved from mappings** — connector/integration variables resolve their ephemeral flag from the process-extension mappings (AAE-55219).
 
 ## Bug Fixes
 
-- Fixed an `OutOfMemoryError` in the Audit service export endpoint (large exports).
-- Fixed a Query REST `OutOfMemoryError` caused by N+1 integration-context queries in the admin service task API.
-- Fixed a Jackson serialisation issue in connector payloads.
-- Inbound variables are now cleaned from integration results and integration errors before publication.
-- Fixed `count(*)` usage in the query service with a `LIMIT 1` existence check for better performance.
+- `CloudBpmnError` propagation is retried on optimistic locking failure instead of being lost (AAE-56320).
+- Process instances linked after start are now registered in the process hierarchy (AAE-56068).
+- Restricted process instance search now uses a `UNION` of visible ids, fixing results for restricted users (AAE-57022).
 
 ## Performance
 
-- New `parent_id` index on the Query service process instance table.
-- Unused `audit_event` indexes dropped.
-- Improved audit events pagination performance on large tables.
-- Function-router query consumer concurrency defaults to 1.
+- New partial covering index on task status for unassigned tasks (AAE-57034) and a covering index for the admin process instance search count (AAE-56955).
+- Dropped redundant indexes in the Query and Audit schemas (AAE-57225).
+- WebSocket connections are closed for inactive clients (AAE-55954).
 
 ## Related Links
 
 - [GitHub repository](https://github.com/Activiti/activiti-cloud)
 - [Engine 9.1.0 changelog](/docs/changelog/next)
-- [Previous release: 9.0.0](./v9-0-0.md)
+- [Previous release: 8.8.2](./v8-8-2.md)

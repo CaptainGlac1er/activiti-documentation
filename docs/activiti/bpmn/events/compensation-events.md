@@ -118,7 +118,7 @@ Define compensation handler on an activity:
 
 **Important:**
 - The boundary event must be a **sibling** of the activity (with `attachedToRef`); nested inside the activity element it is dropped by the parser
-- The handler is linked with an `<association>` and must declare `isForCompensation="true"` — otherwise the engine throws `Compensation activity could not be found (or it is missing 'isForCompensation="true"')` when the activity completes
+- The handler is linked with an `<association>` and must declare `isForCompensation="true"` — otherwise the engine throws `Compensation activity could not be found (or it is missing 'isForCompensation="true"'` when the activity completes
 - `cancelActivity` accepts both `true` and `false`; `false` is the typical (non-interrupting) setup
 - The compensation handler runs when a throw-compensation event is triggered (after the activity has completed)
 
@@ -678,7 +678,7 @@ public void testCompensationFlow() {
 <serviceTask id="cancelOrder" name="Cancel Order" isForCompensation="true"/>
 ```
 
-**Error:** `ActivitiException: Compensation activity could not be found (or it is missing 'isForCompensation="true"')` — thrown when the activity completes and its compensation boundary event cannot resolve a handler. Note that a sequence flow from the boundary event to a handler is **not** enough — the engine resolves the handler through the `<association>` and requires `isForCompensation="true"` on the target.
+**Error:** `ActivitiException: Compensation activity could not be found (or it is missing 'isForCompensation="true"'` — thrown when the activity completes and its compensation boundary event cannot resolve a handler. Note that a sequence flow from the boundary event to a handler is **not** enough — the engine resolves the handler through the `<association>` and requires `isForCompensation="true"` on the target.
 
 ### 2. Trying to Compensate Incomplete Activities
 

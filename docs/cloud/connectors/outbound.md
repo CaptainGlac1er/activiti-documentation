@@ -8,7 +8,7 @@ description: "Make external calls from BPMN service tasks through connector appl
 
 # Outbound Connectors
 
-**Module:** `activiti-cloud-connectors` (Activiti Cloud 9.0.0, Spring Boot 3.5.7)
+**Module:** `activiti-cloud-connectors` (Activiti Cloud 9.1.0 development line, Spring Boot 4.0.9)
 
 An **outbound connector** is a connector application that executes an external call on behalf of a BPMN service task. The service task carries a reference like `implementation="paymentGateway.approvePayment"`; the runtime bundle publishes an `IntegrationRequest` to the broker when it reaches the task and suspends the execution; the connector consumes the request, calls the external system, and publishes an `IntegrationResult` (or `IntegrationError`) back; the runtime bundle resumes the execution with the connector's output variables.
 

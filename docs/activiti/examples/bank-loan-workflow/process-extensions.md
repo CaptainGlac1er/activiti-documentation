@@ -74,7 +74,7 @@ processes/
 | `json` | `JsonNode` | Structured payloads |
 | `date` | `Date` | |
 | `datetime` | `Date` | |
-| `array` | `JsonNode` | Collections (e.g. `riskApprovers`, `accountsDue`) |
+| `array` | `List` | Collections (e.g. `riskApprovers`, `accountsDue`) |
 
 Do not use `long`, `binary`, `json-object`, or `java-object` — those type names are not registered.
 

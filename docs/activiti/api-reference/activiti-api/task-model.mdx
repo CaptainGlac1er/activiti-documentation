@@ -106,6 +106,7 @@ public interface Task extends ApplicationElement {
     // Process Context
     String getProcessDefinitionId();
     String getProcessInstanceId();
+    String getTaskProcessRootProcessInstanceId();
     String getParentTaskId();
     TaskStatus getStatus();
     String getFormKey();
@@ -122,6 +123,9 @@ public interface Task extends ApplicationElement {
     // Task Type
     boolean isStandalone();
     String getTaskDefinitionKey();
+    
+    // Self-service flag (9.1.0) — nullable Boolean; null = not specified
+    Boolean isAllowSelfService();
     
     // Candidates
     List<String> getCandidateUsers();
@@ -333,6 +337,8 @@ public interface TaskUpdatedEvent extends TaskRuntimeEvent<Task> {
 **Payload**: The current task state via `getEntity()` (`Task`), plus the standard runtime event fields — no additional event-specific fields.
 
 ### Task Candidate Events
+
+Both event families extend `RuntimeEvent` and therefore expose `getProcessInstanceId()` — the engine sets it on candidate audit events (9.1.0), so listeners can attribute candidate changes to a specific process instance without a database lookup.
 
 #### TaskCandidateUserEvent
 

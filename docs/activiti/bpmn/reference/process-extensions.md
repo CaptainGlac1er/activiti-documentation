@@ -78,6 +78,9 @@ The key inside `extensions` (here `myProcess`) must match the **process definiti
 | `properties` | Process variable definitions | ❌ No |
 | `mappings` | Variable mappings for activities | ❌ No |
 | `constants` | Constant values for activities | ❌ No |
+| `serviceTaskTypes` | Free-form type strings keyed by service task element id; exposed to connectors and delegates through `IntegrationContext.getServiceTaskType()` (see [Connectors](../integration/connectors.md)) | ❌ No |
+| `assignments` | Declarative task assignment definitions keyed by task definition key (see [Assignment Definitions](#assignment-definitions)) | ❌ No |
+| `templates` | Reusable task assignment templates (see [Task Templates](#task-templates)) | ❌ No |
 
 ---
 
@@ -623,13 +626,45 @@ Output mappings are not free-form assignments. When computing outputs, the engin
 
 - **The target must be a known process variable.** Each output key must be either a declared `properties` entry (matched by `name`) or an already-existing execution variable. Otherwise the mapping is **silently skipped** — no error is raised.
 - **Type conversion.** When a property with the same name exists, the resulting value is type-converted using the property's declared `type` (`VariableParsingService.parse`). A target that exists only as an execution variable is written with its raw value.
-- **Expressions in task result values are rejected.** If any of the task's result variables contains a `${...}` expression, the whole output computation aborts with `ActivitiIllegalArgumentException: Expressions are not allowed as variable values in the output mapping`.
-- **JSONPATCH.** The patch is applied against the **current value of the process variable**:
+- **Expressions in task result values are rejected.** If any of the task's result variables contains a `${...}` expression, the whole output computation aborts with `ActivitiIllegalArgumentException: Expressions are not allowed as variable values in the output mapping for activity '<activityId>'. The following variables contain expressions: <names>` — the message names the offending variables, never their values (AAE-51268).
+- **JSONPATCH.** The patch is applied against the **current value of the process variable** (through `LenientJsonPatch` since 9.1.0):
   - if the variable does not yet have a value, the property's declared default `value` is used as the base;
-  - if that base is not an object (a `Map` or a JSON object), an empty object `{}` is used;
+  - if that base is neither an object nor an array, an empty object `{}` is used — or an empty **array** `[]` when the property's declared `type` is `array`, so uninitialized array targets are auto-created (AAE-53184);
+  - `add` and `replace` support **array indexes** in the path (`/documents/0`, variables allowed inside the path) and `-` to append at the end; missing array elements along the path are null-padded, negative or out-of-bounds indexes raise an `ActivitiIllegalArgumentException`;
   - intermediate object paths are created automatically, so `add /a/b/c` works even if `/a` does not exist yet;
   - any patch failure (invalid operation, invalid path, or a failed `test`) raises `ActivitiIllegalArgumentException: Invalid jsonPatch variable mapping`.
 - **Start-event mappings.** A `mappings` entry keyed by the **start event's** ID is evaluated against the variables passed at process start (before the instance exists). There, only output keys that are declared `properties` qualify, and if at least one output resolves, the resolved outputs replace the raw start-payload variables before property defaults and required-variable checks run (see [Precedence Rules](#precedence-rules)).
+
+### Error Boundary Output Mappings
+
+:::info[Added in 9.1.0 (unreleased)]
+Output mappings for error boundary events were added in 9.1.0 (AAE-53163) and extended with origin fields (AAE-56659).
+:::
+
+A `mappings` entry keyed by a **boundary event's** ID (not the throwing task's) is applied when that boundary catches an error. Before running the entry's outputs, the engine sets a transient `error` variable on the execution holding the error context as JSON, so mappings can copy error details into process variables:
+
+```json
+"mappings": {
+  "errorBoundary_1": {
+    "outputs": {
+      "codeError": { "type": "variable", "value": "error" }
+    }
+  }
+}
+```
+
+The `error` variable contains these fields (`ErrorContext`):
+
+| Field | Meaning |
+|-------|---------|
+| `errorId` | The BPMN error id |
+| `errorCode` | The error code |
+| `errorName` | The error name |
+| `attachedToRef` | The element that threw the error |
+| `sourceElementKey` | The element the error originated from — may live inside a called process (AAE-56659) |
+| `sourceProcessDefinitionKey` | The process definition the error originated from (AAE-56659) |
+
+The variable is transient: it exists only for the duration of the boundary's continuation and is not persisted as a process variable. Output mappings on error boundaries cover interrupting and non-interrupting boundaries, catch-all boundaries, error event subprocesses, multi-instance call activities, and parent↔child error propagation. See [Boundary Events](../events/boundary-event.md) and [Error Handling](error-handling.md).
 
 ### Comparison Table: Mapping Types
 
@@ -651,7 +686,7 @@ Output mappings are not free-form assignments. When computing outputs, the engin
 When several mechanisms could set the same variable, the engine applies a fixed order (`ProcessVariablesInitiator.processVariables`, `ExtensionsVariablesMappingProvider.calculateInputVariables`):
 
 1. **Start-payload variables always win over property defaults.** A property's default `value` is applied **only when the start payload does not already provide a variable with that name**. Default values containing `${...}` expressions (or JSON objects containing expressions) are resolved **against the variables available at start** — the start-payload variables plus the other already-applied default values — before the instance starts.
-   - A pure `${...}` default that cannot be resolved evaluates to `null` (the variable exists with a `null` value), and a warning is logged.
+   - A pure `${...}` default that cannot be resolved evaluates to `null` (the variable exists with a `null` value). An unresolvable expression caused by a missing variable is logged at DEBUG rather than WARN (AAE-56383); other resolution failures still log a warning.
    - An unresolvable `${...}` placeholder *inside* a string default is replaced with an empty string.
 2. **`mappingType` takes precedence over — and suppresses — explicit maps.** When an activity has a `mappingType`, the corresponding explicit list is **ignored**:
    - `MAP_ALL_INPUTS` ignores explicit `inputs` — the task receives **all** process variables (plus its constants).
@@ -974,9 +1009,9 @@ In both messages `<key>` is the process definition key and the variable names ar
 
 The same validation pipeline runs on the variable maps of the following operations (`ProcessVariablesPayloadValidator`): **start process**, **set variables**, **start message**, **receive message**, and **signal**. For every variable in the payload:
 
-- **Name check** — the name must match the pattern `(?i)[a-z][a-z0-9_]*` (starts with a letter, followed by letters, digits, or underscores; case-insensitive). Failure: `Variable has not a valid name: <name>`
+- **Name check** — the name must match the pattern `(?i)[a-z][a-z0-9_]*` (starts with a letter, followed by letters, digits, or underscores; case-insensitive). Failure: `Variable name is not valid: <name>`
 - **Expression check** — payload **values** must not contain `${...}` expressions: `Expressions in variable values are only allowed as default value when modeling the process: <name>`
-- **Type check** — the value is validated against the `properties` definition; failures are reported as `Variables fail type validation: <name1>, <name2>`
+- **Type check** — the value is validated against the `properties` definition; failures are reported as `Variables fail type validation: <name1>, <name2>`. For **start process**, variables that a resolved start-event output mapping replaces are excluded from the type check (AAE-51998): the mappings are applied first, and only the remaining payload variables are validated.
 - **Date coercion** — values for variables whose declared type is `date`/`datetime` are converted to `Date` via `DateFormatterProvider` (best-effort: a value that cannot be parsed is kept as a string). String values for variables **without** a declared definition are also parsed as dates best-effort.
 
 All problems are collected and thrown together as a single `IllegalStateException` whose message is the individual messages joined with `,`. For `signal`, `receive message`, and `start message` the validator is invoked without a process definition id, so only the name/expression checks and the best-effort date conversion apply — the type checks against `properties` are skipped.
@@ -1081,14 +1116,14 @@ Map variables for multi-instance tasks:
 }
 ```
 
-**`VARIABLE` vs `VALUE`:** A `VARIABLE` mapping's `value` is a **literal variable name** — the engine performs a flat lookup of that name (e.g., `execution.getVariable("reviewer")`), so expressions are never evaluated for `VARIABLE` mappings and dotted names like `paymentResult.status` are treated as a single literal key. EL expressions (`${...}`) are only evaluated for `VALUE` mappings: the raw value is placed into the variable map and then resolved against the execution's variables. If a `VALUE` expression cannot be resolved, it evaluates to `null` and a warning is logged.
+**`VARIABLE` vs `VALUE`:** A `VARIABLE` mapping's `value` is a **literal variable name** — the engine performs a flat lookup of that name (e.g., `execution.getVariable("reviewer")`), so expressions are never evaluated for `VARIABLE` mappings and dotted names like `paymentResult.status` are treated as a single literal key. EL expressions (`${...}`) are only evaluated for `VALUE` mappings: the raw value is placed into the variable map and then resolved against the execution's variables. If a `VALUE` expression cannot be resolved, it evaluates to `null`; a missing variable logs at DEBUG (other resolution failures still warn — AAE-56383).
 
 Collection wiring for multi-instance loops (`activiti:collection` and the standard `<outputDataItem>` element) belongs in the BPMN diagram, not in the extensions file — a `Mapping` only has `type` and `value` fields.
 
 ### 4. JSON Patch Operations
 
 :::info[Added in 8.7.0]
-JSON Patch variable mapping was introduced in version 8.7.0. Version 8.8.0 extended it with support for arrays (including inner empty arrays), variables inside the patch `path` field, and replacing array elements.
+JSON Patch variable mapping was introduced in version 8.7.0. Version 8.8.0 extended it with support for arrays (including inner empty arrays), variables inside the patch `path` field, and replacing array elements. Version 9.1.0 (unreleased) reworked output patches on `LenientJsonPatch`: `add`/`replace` can target array elements by index (variables allowed in the path), `-` appends at the end, missing array elements are null-padded, and patches against `array`-typed properties apply to an auto-created empty array base (AAE-53184).
 :::
 
 Supported JSON Patch operations:
@@ -1382,9 +1417,9 @@ Only the key of the `extensions` map matters for lookup — the top-level `id` f
 
 ## Assignment Definitions
 
-**Note: supported in the JSON model; not yet applied by the engine in this release.** The `assignments` structure below is parsed from the extensions file and queryable through `Extension.getAssignments()`, but no engine or task-runtime code consumes it in this release — defined assignments have no effect on task assignment yet.
+**Note: partially consumed by the task runtime.** The `assignments` structure is parsed from the extensions file and queryable through `Extension.getAssignments()`. The task runtime looks the map up by **task definition key** and consumes one field — `allowSelfService` — which is surfaced on the `Task` model (`Task.isAllowSelfService()`, nullable `Boolean`; `null` = not specified). The `assignment`, `type`, and `mode` fields are not yet applied to task assignment in this release.
 
-Process extensions support declarative task assignment configuration through `assignments` in the extension JSON. Each assignment is a flat `AssignmentDefinition` with fields: `id`, `assignment`, `type`, and `mode`.
+Process extensions support declarative task assignment configuration through `assignments` in the extension JSON. Each assignment is a flat `AssignmentDefinition` with fields: `id`, `assignment`, `type`, `mode`, and `allowSelfService`.
 
 ### Assignment Structure
 
@@ -1393,23 +1428,20 @@ Process extensions support declarative task assignment configuration through `as
   "extensions": {
     "myProcess": {
       "assignments": {
-        "reviewTask-assignee": {
+        "reviewTask": {
           "id": "reviewTask-assignee",
           "assignment": "ASSIGNEE",
           "type": "EXPRESSION",
-          "mode": "SEQUENTIAL"
-        },
-        "reviewTask-candidates": {
-          "id": "reviewTask-candidates",
-          "assignment": "CANDIDATES",
-          "type": "IDENTITY",
-          "mode": "SEQUENTIAL"
+          "mode": "SEQUENTIAL",
+          "allowSelfService": true
         }
       }
     }
   }
 }
 ```
+
+The map key must be the **task definition key** of the task the assignment applies to — that is how the task runtime resolves `allowSelfService`.
 
 ### Assignment Fields
 
@@ -1419,6 +1451,7 @@ Process extensions support declarative task assignment configuration through `as
 | `assignment` | `AssignmentEnum` | `ASSIGNEE` or `CANDIDATES` |
 | `type` | `AssignmentType` | `STATIC`, `IDENTITY`, or `EXPRESSION` |
 | `mode` | `AssignmentMode` | `SEQUENTIAL` (first non-null wins) or `MANUAL` |
+| `allowSelfService` | `Boolean` (nullable) | `true`/`false`, or omitted (`null` = not specified). Consumed by the task runtime and exposed via `Task.isAllowSelfService()`; takes effect only when the `assignments` map key matches the task definition key. |
 
 ## Task Templates
 

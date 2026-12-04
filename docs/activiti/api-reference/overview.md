@@ -662,7 +662,7 @@ public interface ProcessRuntimeEvent<T extends ProcessInstance>
 
 #### ExtendedProcessRuntimeEvent
 
-Extended process event with nested process information.
+Extended process event with nested process information and, since 9.1.0, linked process information.
 
 ```java
 public interface ExtendedProcessRuntimeEvent<T extends ProcessInstance> 
@@ -670,6 +670,8 @@ public interface ExtendedProcessRuntimeEvent<T extends ProcessInstance>
     
     String getNestedProcessInstanceId();
     String getNestedProcessDefinitionId();
+    String getLinkedProcessInstanceId();
+    String getLinkedProcessInstanceType();
 }
 ```
 

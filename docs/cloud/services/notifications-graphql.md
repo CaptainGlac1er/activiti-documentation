@@ -8,7 +8,7 @@ description: "The GraphQL API for Activiti Cloud notifications — JPA-backed qu
 
 # Notifications GraphQL Service
 
-**Module:** `activiti-cloud-notifications-graphql-service` (Activiti Cloud 9.0.0, Spring Boot 3.5.7)
+**Module:** `activiti-cloud-notifications-graphql-service` (Activiti Cloud 9.1.0 development line, Spring Boot 4.0.9)
 
 The notifications GraphQL service is the GraphQL facade used by frontends and notification clients. It combines three capabilities in a single Spring Boot application:
 
@@ -60,7 +60,7 @@ sequenceDiagram
 ```
 
 - **Query path** — the query schema is generated at startup from the JPA entities registered by the `jpa-query` module (via `graphql-jpa-query`). Each entity appears as a singular field (single object by id) and a plural field (criteria, paging, sorting).
-- **Subscription path** — the `events` module consumes the `engineEvents` destination (binding `graphQLEngineEventsConsumerSource`), converts each event into an `EngineEvent` map, and publishes it into a `Flux` with a routing key of the form `engineEvents.{serviceName}.{appName}.{eventType}.{processDefinitionKey}.{processInstanceId}.{businessKey}.{actor}` (missing attributes render as `_`). The subscription data fetcher turns the subscription arguments into destination patterns (missing arguments become `*`, cross-joined per argument) and matches them against routing keys with an Ant-style path matcher. A subscription with no arguments matches everything (`engineEvents.**`).
+- **Subscription path** — the `events` module consumes the `queryEvents` destination (binding `graphQLEngineEventsConsumerSource`; the query service republishes engine events there via its `queryEventsProducer` binding, override `ACT_QUERY_EVENTS_DEST`), converts each event into an `EngineEvent` map, and publishes it into a `Flux` with a routing key of the form `engineEvents.{serviceName}.{appName}.{eventType}.{processDefinitionKey}.{processInstanceId}.{businessKey}.{actor}` (missing attributes render as `_`). The subscription data fetcher turns the subscription arguments into destination patterns (missing arguments become `*`, cross-joined per argument) and matches them against routing keys with an Ant-style path matcher. A subscription with no arguments matches everything (`engineEvents.**`).
 - **Security** — the REST endpoint enforces a role (default `ACTIVITI_ADMIN`), and the WebSocket endpoint authenticates JWT/JWS bearer tokens and checks the configured authorities (default `ACTIVITI_USER,ACTIVITI_ADMIN`).
 
 ## GraphiQL Developer UI
@@ -238,12 +238,15 @@ Not available. This service exposes no mutation operations; state changes go thr
 | `spring.activiti.cloud.services.query.graphql.ws.enabled` | `true` | Enable the WebSocket subscription endpoint |
 | `spring.graphql.websocket.path` | `/v2/ws/graphql` | WebSocket endpoint path |
 | `spring.graphql.websocket.keep-alive` | `PT5S` | WebSocket keep-alive interval |
+| `spring.activiti.cloud.services.notifications.graphql.ws.liveness.enabled` | `true` | Close WebSocket connections for inactive clients (AAE-55954) |
+| `spring.activiti.cloud.services.notifications.graphql.ws.liveness.timeout` | `PT60S` | Maximum inactivity before a WebSocket connection is closed |
+| `spring.activiti.cloud.services.notifications.graphql.ws.liveness.check-interval` | `PT5S` | Interval between liveness checks |
 | `spring.activiti.cloud.services.notifications.graphql.subscriptions.enabled` | `true` | Enable the `engineEvents` subscription schema |
 | `spring.activiti.cloud.services.notifications.graphql.events.enabled` | `true` | Enable the engine events consumer |
 | `spring.activiti.cloud.services.graphql.graphiql.enabled` | `true` | Enable the GraphiQL UI controllers |
 | `keycloak.cors` | `true` | Enable the CORS mapping for browser clients (all origins; GET/POST/PUT/DELETE/OPTIONS) |
 
-In a deployed platform (behind the gateway), the service is reached at `${gateway}/notifications/graphql` and `${gateway}/notifications/v2/ws/graphql`.
+In a deployed platform (behind the gateway), the service is reached at `${gateway}/notifications/graphql` and `${gateway}/notifications/v2/ws/graphql`. The WebSocket liveness monitor requires keep-alive (`spring.graphql.websocket.keep-alive`) to be enabled, positive, and shorter than `timeout`; `check-interval` must be lower than `timeout` as well. Violations fail startup with an `IllegalStateException` describing the offending property.
 
 ### Subscription schema
 
@@ -272,7 +275,7 @@ Consumer binding (defaults from `META-INF/graphql-events.properties`):
 
 | Property | Default | Description |
 |----------|---------|-------------|
-| `spring.cloud.stream.bindings.graphQLEngineEventsConsumerSource.destination` | `engineEvents` | Broker topic consumed for engine events |
+| `spring.cloud.stream.bindings.graphQLEngineEventsConsumerSource.destination` | `queryEvents` (8.8.1+; `engineEvents` in 8.8.0 and 9.0.0) | Broker topic consumed for engine events — the query service republishes engine events to `queryEvents` via its `queryEventsProducer` binding (override with `ACT_QUERY_EVENTS_DEST`) |
 | `spring.cloud.stream.bindings.graphQLEngineEventsConsumerSource.consumer.concurrency` | `1` (env `ACT_NOTIFICATIONS_GRAPHQL_ENGINE_EVENTS_CONSUMER_CONCURRENCY`) | Consumer concurrency |
 | `spring.cloud.stream.rabbit.bindings.graphQLEngineEventsConsumerSource.consumer.prefetch` | `20` (env `ACT_NOTIFICATIONS_GRAPHQL_ENGINE_EVENTS_CONSUMER_PREFETCH`) | RabbitMQ prefetch |
 

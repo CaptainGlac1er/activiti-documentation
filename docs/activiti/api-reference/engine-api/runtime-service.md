@@ -784,6 +784,7 @@ ProcessInstance startProcessInstanceById(String processDefinitionId, String busi
 ProcessInstance startProcessInstanceById(String processDefinitionId, Map<String, Object> variables);
 ProcessInstance startProcessInstanceById(String processDefinitionId, String businessKey, Map<String, Object> variables);
 ProcessInstance startCreatedProcessInstance(ProcessInstance createdProcessInstance, Map<String, Object> variables);
+ProcessInstance startCreatedProcessInstance(ProcessInstance createdProcessInstance, Map<String, Object> variables, String linkedProcessInstanceId, String linkedProcessInstanceType); // default on the interface (delegates to the 2-arg method); the engine implementation propagates the linked process (9.1.0)
 void deleteProcessInstance(String processInstanceId, String deleteReason);
 void setProcessInstanceName(String processInstanceId, String name);
 

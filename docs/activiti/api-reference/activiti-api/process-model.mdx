@@ -365,10 +365,12 @@ public interface ExtendedProcessRuntimeEvent<T extends ProcessInstance>
     extends ProcessRuntimeEvent<T> {
     String getNestedProcessInstanceId();
     String getNestedProcessDefinitionId();
+    String getLinkedProcessInstanceId();
+    String getLinkedProcessInstanceType();
 }
 ```
 
-**Purpose**: Provides context for nested/sub-process events.
+**Purpose**: Provides context for nested/sub-process events and, since 9.1.0, for processes linked at start. `ProcessStartedEvent` extends this interface.
 
 ### Specific Process Events
 
@@ -604,11 +606,14 @@ ProcessInstance instance = processRuntime.create(payload);
 
 ```java
 public class StartProcessPayload implements Payload {
+    private String id;
     private String processDefinitionId;
     private String processDefinitionKey;
     private String name;
     private String businessKey;
     private Map<String, Object> variables;
+    private String linkedProcessInstanceId;
+    private String linkedProcessInstanceType;
 }
 ```
 
@@ -627,6 +632,12 @@ public class StartProcessPayload implements Payload {
 
 3. **Initial Variables**
    - `variables`: Map of initial process variables
+
+4. **Linked Process (9.1.0)**
+   - `linkedProcessInstanceId`: id of a related (e.g. parent) process instance
+   - `linkedProcessInstanceType`: type of the linked instance
+
+   Both are optional. They are propagated onto the engine process instance and exposed on `ProcessStartedEvent` / `ActivitiProcessStartedEvent` (`getLinkedProcessInstanceId()` / `getLinkedProcessInstanceType()`); the public `ProcessInstance` model does not expose getters for them.
 
 **Usage Example**:
 ```java

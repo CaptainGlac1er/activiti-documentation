@@ -74,13 +74,15 @@ flowchart LR
 
 ## REST API
 
-Two base paths exist: `/v1/events` (read access restricted by security policies) and `/admin/v1/events` (unrestricted, plus delete and export). Paged endpoints accept the standard pagination parameters `maxItems` (default `100`), `skipCount` (default `0`), and `sort=field,ASC|DESC`, and return the same `list` + `pagination` envelope as the query service.
+Two base paths exist: `/v1/events` (read access restricted by security policies) and `/admin/v1/events` (unrestricted, plus delete and export). V2 variants (`/v2/events`, `/admin/v2/events`) mirror the same operations on the paginated `events` collection resource (8.8.2+). Paged endpoints accept the standard pagination parameters `maxItems` (default `100`), `skipCount` (default `0`), and `sort=field,ASC|DESC`, and return the same `list` + `pagination` envelope as the query service.
 
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/v1/events` | Search audit events. Parameters: `search` (filter expression), `eventTimeFrom`, `eventTimeTo` (event timestamp range), plus pagination. |
 | GET | `/v1/events/{eventId}` | Get one audit event by its event id. |
 | GET | `/admin/v1/events` | All audit events without security restrictions. |
+| GET | `/v2/events` | V2 variant — same search parameters on the paginated `events` collection resource (8.8.2+). |
+| GET | `/admin/v2/events` | V2 admin variant (unrestricted; 8.8.2+). |
 | GET | `/admin/v1/events/export/{fileName}` | Export events between `from` and `to` (ISO dates, both required) as a CSV attachment (`text/csv`). |
 | DELETE | `/admin/v1/events` | Delete all audit events. Enabled by default; set `activiti.rest.enable-deletion=false` to disable. |
 

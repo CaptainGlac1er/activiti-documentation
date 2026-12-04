@@ -8,7 +8,7 @@ description: "Code-level guide to building a connector application for Activiti 
 
 # Building a Custom Connector App
 
-**Module:** `activiti-cloud-connectors` (Activiti Cloud 9.0.0, Spring Boot 3.5.7, Java 25)
+**Module:** `activiti-cloud-connectors` (Activiti Cloud 9.1.0 development line, Spring Boot 4.0.9, Java 25)
 
 The [Connectors Overview](../connectors/overview.md) and [Outbound Connectors](../connectors/outbound.md) pages describe *what* a connector is and *how* the platform exchanges messages with it. This page is the hands-on guide: building a connector application of your own, from the Maven coordinates to the consumer function, the broker bindings, error handling, tests, and deployment. A connector application is a standalone Spring Boot app that declares **connector functions** — beans annotated with `@ConnectorBinding` that consume `IntegrationRequest` messages from the runtime bundle — performs the external call with its own clients and credentials, replies with an `IntegrationResult` (success) or `IntegrationError` (failure), and runs as its own container, scaled independently of the processes. Everything here is for **outbound** connectors (service task driven); an **inbound** connector is also a plain Spring Boot app but is driven by external events and does not need the connector starter — see [Inbound Connectors](../connectors/inbound.md).
 
