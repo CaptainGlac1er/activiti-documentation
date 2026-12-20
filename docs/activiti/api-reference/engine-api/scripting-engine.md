@@ -38,8 +38,7 @@ The **Scripting Engine** enables execution of **scripts in multiple languages** 
 | Format | Language | MIME Type | Use Case |
 |--------|----------|-----------|----------|
 | `javascript` | JavaScript (Nashorn/GraalVM) | `text/javascript` | Simple calculations |
-| `groovy` | Groovy | `text/groovy` | Complex logic |
-| `java` | Java | `text/java` | Type-safe code |
+| `groovy` | Groovy | `text/groovy` | Complex logic (if Groovy is on the classpath) |
 | `juel` | JUEL Expressions | `text/juel` | Simple expressions |
 | `custom` | Custom engines | Variable | Specialized needs |
 
@@ -171,32 +170,15 @@ public class ScriptEngineConfig {
 </scriptTask>
 ```
 
-### Java Scripts
+### Unsupported Formats
 
-```xml
-<scriptTask id="javaScript" name="Java Script" 
-            scriptFormat="java">
-  <script><![CDATA[
-    import java.util.*;
-    import java.math.*;
-    
-    // Type-safe Java code
-    BigDecimal quantity = (BigDecimal) execution.getVariable("quantity");
-    BigDecimal price = (BigDecimal) execution.getVariable("price");
-    
-    BigDecimal total = quantity.multiply(price);
-    
-    // Complex calculations
-    BigDecimal taxRate = new BigDecimal("0.08");
-    BigDecimal tax = total.multiply(taxRate);
-    BigDecimal finalTotal = total.add(tax);
-    
-    execution.setVariable("total", total);
-    execution.setVariable("tax", tax);
-    execution.setVariable("finalTotal", finalTotal);
-  ]]></script>
-</scriptTask>
+`scriptFormat="java"` and `scriptFormat="beanshell"` are **not supported** by default. The engine registers JUEL (`juel` — the default when no format is given) and bundles Nashorn (`javascript`); there is no JSR-223 engine for Java or BeanShell. Requesting an unsupported format fails when the task executes:
+
+```text
+org.activiti.engine.ActivitiException: Can't find scripting engine for 'java'
 ```
+
+For Java code, use Service Tasks with `activiti:class` instead. See [Script Task](../../bpmn/elements/script-task.md).
 
 ### JUEL Expression Scripts
 

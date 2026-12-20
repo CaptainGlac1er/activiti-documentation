@@ -155,6 +155,8 @@ The model classes are `org.activiti.core.common.model.connector.ConnectorDefinit
 | `display` | `Boolean` | Whether to display the variable in UIs (nullable) |
 | `displayName` | `String` | Label for UIs |
 | `analytics` | `boolean` | Whether the variable is exposed to analytics |
+| `ephemeral` | `boolean` | Whether the variable is ephemeral — it participates in execution but is not written to the event store |
+| `category` | `String` | Category label; on multi-instance call activities with a multi-instance root parent and no explicit output mappings, variables whose category is `output` or `input/output` (case-insensitive, ephemeral excluded) are mapped automatically as outputs |
 
 ## The request/result model
 
@@ -167,7 +169,7 @@ The payloads exchanged over the broker are defined in `org.activiti.cloud.api.pr
 | `IntegrationResult` | `getIntegrationContext()`, `getIntegrationRequest()` | Published by the connector on success |
 | `IntegrationError` | `getIntegrationContext()`, `getIntegrationRequest()`, `getErrorCode()`, `getErrorMessage()`, `getErrorClassName()`, `getStackTraceElements()` | Published by the connector on failure |
 
-All four extend `CloudRuntimeEntity`, which carries `appName`, `appVersion`, `serviceName`, `serviceFullName`, `serviceType`, and `serviceVersion` — the identity of the service that produced the payload.
+Three of the four — `IntegrationRequest`, `IntegrationResult`, and `IntegrationError` — extend `CloudRuntimeEntity`, which carries `appName`, `appVersion`, `serviceName`, `serviceFullName`, `serviceType`, and `serviceVersion` — the identity of the service that produced the payload. `IntegrationContext` does not extend it: it is a standalone engine interface (`org.activiti.api.process.model.IntegrationContext`), and its serialized class `IntegrationContextImpl` carries only `appVersion` of those six attribution fields.
 
 ## Connectors vs. calling a service directly
 

@@ -88,8 +88,8 @@ Interface: `org.activiti.cloud.api.process.model.IntegrationResult`; serialized 
 
 | Field | Type | Meaning |
 |-------|------|---------|
-| `integrationRequest` | `IntegrationRequest` | The original request, echoed back. |
-| `integrationContext` | `IntegrationContext` | The request's context, with `outBoundVariables` populated. |
+| `integrationRequest` | `IntegrationRequest` | A copy of the original request with a lightweight context (both variable maps cleared); routing metadata is preserved. |
+| `integrationContext` | `IntegrationContext` | A sanitized copy of the request's context: `inBoundVariables` stripped, `outBoundVariables` populated by the connector. |
 | `appName`, `appVersion`, `serviceName`, `serviceFullName`, `serviceType`, `serviceVersion` | `String` | The **connector's** identity (stamped from its `ConnectorProperties`), so the bundle and audit trail can attribute the reply. |
 
 Built with `org.activiti.cloud.connectors.starter.model.IntegrationResultBuilder` (module `activiti-cloud-starter-connector`) — the same usage as the worked example in [Building a Custom Connector App](../extension/custom-connectors.md):
@@ -104,7 +104,7 @@ import org.springframework.messaging.Message;
 
 // inside the connector function, for each consumed IntegrationRequest:
 Message<IntegrationResult> message = IntegrationResultBuilder
-    .resultFor(request, connectorProperties)          // reuses the request's IntegrationContext
+    .resultFor(request, connectorProperties)          // sanitized copy: in-bound variables stripped
     .withOutboundVariables(Map.of("paymentId", "PAY-555"))
     .buildMessage();                                   // adds targetAppName / targetService headers
 integrationResultSender.send(message);                 // resolves the destination and publishes
@@ -114,7 +114,7 @@ Builder methods:
 
 | Method | Signature | Effect |
 |--------|-----------|--------|
-| `resultFor` | `static IntegrationResultBuilder resultFor(IntegrationRequest, ConnectorProperties)` | Entry point; copies the request's `IntegrationContext` and stamps the connector identity from the properties. |
+| `resultFor` | `static IntegrationResultBuilder resultFor(IntegrationRequest, ConnectorProperties)` | Entry point; copies the request's `IntegrationContext` with `inBoundVariables` stripped (the request object is never mutated) and stamps the connector identity from the properties. |
 | `withOutboundVariables` | `IntegrationResultBuilder withOutboundVariables(Map<String, Object>)` | Adds the result variables to the context's `outBoundVariables`. |
 | `build` | `IntegrationResult build()` | Returns the payload only (no headers). |
 | `buildMessage` | `Message<IntegrationResult> buildMessage()` | Payload + headers `targetAppName` (= the request's `appName`) and `targetService` (= the request's `serviceFullName`). |
@@ -125,8 +125,8 @@ Interface: `org.activiti.cloud.api.process.model.IntegrationError`; serialized c
 
 | Field | Type | Meaning |
 |-------|------|---------|
-| `integrationRequest` | `IntegrationRequest` | The original request, echoed back. |
-| `integrationContext` | `IntegrationContext` | The request's context. |
+| `integrationRequest` | `IntegrationRequest` | A copy of the original request with a lightweight context (both variable maps cleared); routing metadata is preserved. |
+| `integrationContext` | `IntegrationContext` | A sanitized copy of the request's context with `inBoundVariables` stripped. |
 | `errorCode` | `String` | The `errorCode` of the cause when it is a `CloudBpmnError`, else `null`. |
 | `errorMessage` | `String` | Message of the **root cause** of the thrown `Throwable`. |
 | `errorClassName` | `String` | Fully qualified class name of the thrown `Throwable` (not the root cause). |
@@ -260,7 +260,7 @@ The event type list, the `engineEvents` message headers (`eventType`, `messagePa
 }
 ```
 
-`IntegrationResult` as published by the connector back to `integrationResult`. Note that the builder reuses the request's `IntegrationContext` object, so `withOutboundVariables` mutates it in place — the context is serialized **twice** (top level and inside `integrationRequest`) with the filled `outBoundVariables` in both places:
+`IntegrationResult` as published by the connector back to `integrationResult`. The builder never mutates the request: the top-level `integrationContext` is a **sanitized copy** — all routing fields preserved, `inBoundVariables` stripped to `{}`, `outBoundVariables` filled by `withOutboundVariables` — and the echoed `integrationRequest` carries a lightweight context with **both** variable maps cleared (`IntegrationRequestImpl.copyWithLightweightContext` preserves the routing metadata: destinations, attribution fields, `incidentDestination`, `requestDate`, `ttlSeconds`). In-bound variables — potentially sensitive — therefore never travel back inside a result or error message, consistent with the redaction of ephemeral variables from integration-audit events (see [Runtime Bundle Service — Events](../services/runtime-bundle.md#events)):
 
 ```json
 {
@@ -280,15 +280,8 @@ The event type list, the `engineEvents` message headers (`eventType`, `messagePa
       "clientType": "ServiceTask",
       "connectorType": "payments.processPayment",
       "appVersion": "1",
-      "inBoundVariables": {
-        "orderId": "ORDER-2026-0007",
-        "amount": 199.9,
-        "currency": "EUR"
-      },
-      "outBoundVariables": {
-        "paymentId": "PAY-555",
-        "status": "APPROVED"
-      }
+      "inBoundVariables": {},
+      "outBoundVariables": {}
     },
     "resultDestination": "integrationResult",
     "errorDestination": "integrationError",
@@ -314,11 +307,7 @@ The event type list, the `engineEvents` message headers (`eventType`, `messagePa
     "clientType": "ServiceTask",
     "connectorType": "payments.processPayment",
     "appVersion": "1",
-    "inBoundVariables": {
-      "orderId": "ORDER-2026-0007",
-      "amount": 199.9,
-      "currency": "EUR"
-    },
+    "inBoundVariables": {},
     "outBoundVariables": {
       "paymentId": "PAY-555",
       "status": "APPROVED"

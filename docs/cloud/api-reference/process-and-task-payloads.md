@@ -329,7 +329,7 @@ Both flavors embed the same six service-attribution fields from `CloudRuntimeEnt
 
 ### Process instance
 
-`CloudProcessInstance` extends the engine `ProcessInstance` interface. `CloudProcessInstanceImpl` adds `suspendedDate` and `rootProcessInstanceId` beyond the interface.
+`CloudProcessInstance` extends the engine `ProcessInstance` interface. `CloudProcessInstanceImpl` adds `suspendedDate` beyond the interface — `rootProcessInstanceId` is already declared by the engine `ProcessInstance` interface.
 
 | Field | Type | Notes |
 |-------|------|-------|
@@ -374,6 +374,7 @@ Query-service extras on `ProcessInstanceEntity`: `lastModified` (`Date`), `linke
 | `parentTaskId` | `String` | Parent task id for subtasks. |
 | `formKey` | `String` | Form key. |
 | `taskDefinitionKey` | `String` | Id of the user task element in the BPMN. |
+| `allowSelfService` | `Boolean` | From the `allowSelfService` flag of the task's assignment definition (process extensions); `null` when not specified. |
 | `candidateUsers` | `List<String>` | Candidate user ids. |
 | `candidateGroups` | `List<String>` | Candidate group names. |
 | `completedBy` | `String` | User who completed the task. |
@@ -428,7 +429,7 @@ Query service (`ProcessVariableEntity` / `TaskVariableEntity`) — the value is 
 | `variableDefinitions` | `List<VariableDefinition>` | Only with `?include=variables`: `id`, `name`, `description`, `type`, `required`, `display`, `displayName`, `analytics` (`org.activiti.api.process.model.VariableDefinition`). |
 | `constantValues` | `Map<String, Object>` | Only with `?include=constant-values`: constant start-variable values. |
 
-The definition `meta` endpoint (`GET /v1/process-definitions/{id}/meta`) returns `ProcessDefinitionMeta` with `processDefinitionKey`, `usersIds`, `groupIds`, and `connectorsIds` (implementation `ProcessDefinitionMetaImpl`, `org.activiti.api.runtime.model.impl`).
+The definition `meta` endpoint (`GET /v1/process-definitions/{id}/meta`) returns the cloud `ProcessDefinitionMeta` (`org.activiti.cloud.services.api.model`) — assembled by `ProcessDefinitionMetaControllerImpl` from the deployed BPMN model: `id`, `name`, `description`, `version`, plus `users`, `groups`, `variables`, `userTasks`, and `serviceTasks` of the definition. It is **not** the engine's in-JVM `ProcessDefinitionMeta` interface, which declares only `getProcessDefinitionKey()`. `ProcessRuntime.processDefinitionMeta(key)` returns a `ProcessDefinitionMetaImpl` in-process with only the key initialized; the implementation's `usersIds`, `groupIds`, and `connectorsIds` fields are not populated by that call.
 
 ### Application
 

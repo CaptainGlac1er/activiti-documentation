@@ -37,7 +37,7 @@ Typical reasons to run the audit service:
 
 ## Audit entries
 
-All entries share a single table (`audit_event_entity`, single-table inheritance with a `TYPE` discriminator column) and are marked immutable: rows are never updated or rewritten in place.
+All entries share a single table (`audit_event` — renamed from `audit_event_entity` by the Liquibase migration `02-alter.pg.schema.m4.sql`; single-table inheritance with a `TYPE` discriminator column) and are marked immutable: rows are never updated or rewritten in place.
 
 Common fields on every entry:
 
@@ -62,7 +62,7 @@ Per event category, the schema adds payload columns: `process_instance`, `proces
 flowchart LR
     RB["Runtime Bundle Service"] -->|"publishes runtime events\ndestination: engineEvents"| Broker[("Message broker")]
     Broker -->|"binding: auditConsumer\ngroup: audit"| AC["Audit consumer\n(event-type converters)"]
-    AC -->|"inserts immutable rows, batched"| Store[("Audit database\naudit_event_entity")]
+    AC -->|"inserts immutable rows, batched"| Store[("Audit database\naudit_event")]
     Client["Compliance / ops tooling"] -->|"GET /v1/events, /admin/v1/events"| REST["Audit REST API"]
     REST -->|"JPA queries"| Store
 ```
@@ -177,20 +177,21 @@ The response is a CSV attachment (`Content-Disposition: attachment;filename=audi
 
 | Property | Default | Description |
 |---|---|---|
-| `spring.cloud.stream.bindings.auditConsumer.destination` | `engineEvents` | Broker destination consumed for runtime events (env `ACT_AUDIT_CONSUMER_DEST`). |
-| `spring.cloud.stream.bindings.auditConsumer.group` | `audit` | Consumer group (env `ACT_AUDIT_CONSUMER_GROUP`). |
-| `spring.cloud.stream.bindings.auditConsumer.contentType` | `application/json` | Message content type (env `ACT_AUDIT_CONSUMER_CONTENT_TYPE`). |
+| `spring.cloud.stream.bindings.auditConsumer.destination` | `engineEvents` — test-resource / deployment-chart value, not a starter default | Broker destination consumed for runtime events (env `ACT_AUDIT_CONSUMER_DEST`). |
+| `spring.cloud.stream.bindings.auditConsumer.group` | `audit` — test-resource / deployment-chart value, not a starter default | Consumer group (env `ACT_AUDIT_CONSUMER_GROUP`). |
+| `spring.cloud.stream.bindings.auditConsumer.contentType` | `application/json` — test-resource / deployment-chart value, not a starter default | Message content type (env `ACT_AUDIT_CONSUMER_CONTENT_TYPE`). |
 | `spring.cloud.stream.bindings.auditConsumer.consumer.concurrency` | `1` | Consumer concurrency (env `ACT_QUERY_CONSUMER_CONCURRENCY`). |
 | `spring.cloud.stream.rabbit.bindings.auditConsumer.consumer.prefetch` | `20` | RabbitMQ prefetch per consumer (env `ACT_QUERY_CONSUMER_RABBIT_PREFETCH`). |
 | `activiti.cloud.messaging.destinations.engineEvents.name` | `engineEvents` | Default destination name for the engine-events scope (env `ACT_RB_ENG_EVT_DEST`). |
 | `spring.audit.liquibase.change-log` | `classpath:config/audit/liquibase/master.xml` | Liquibase changelog for the audit schema. |
 | `spring.audit.liquibase.database-change-log-table` | `DATABASECHANGELOG_AUDIT` | Liquibase change-log table name. |
+| `spring.audit.liquibase.database-change-log-lock-table` | `DATABASECHANGELOGLOCK_AUDIT` | Liquibase lock-table name. |
 | `activiti.rest.enable-deletion` | `true` | Expose `DELETE /admin/v1/events`. Set to `false` to disable. |
 | `spring.datasource.*` | — | Standard Spring Boot datasource properties (`url`, `username`, `password`, `driver-class-name`). |
 
-The consumer starter also enables batched SQL for the event handlers (`spring.jpa.properties.hibernate.jdbc.batch_size=50`, `order_inserts=true`, `order_updates=true`) and disables Zipkin reporting (`spring.zipkin.enabled=false`).
+The consumer starter's `audit-messaging.properties` sets partitioning, concurrency, prefetch, and the instance index/count — it sets **no** destination, group, or content type for `auditConsumer`; those come from the deployment chart (and match the starter's own test configuration). The starter also enables batched SQL for the event handlers (`spring.jpa.properties.hibernate.jdbc.batch_size=50`, `order_inserts=true`, `order_updates=true`) and disables Zipkin reporting (`spring.zipkin.enabled=false`).
 
-There is no built-in retention or auto-cleanup property in the audit service. The log grows monotonically; prune it with `DELETE /admin/v1/events` (for example, after archiving a period through the CSV export endpoint) or directly in the database.
+The audit REST module's `META-INF/application.properties` does carry an `activiti.enable-clean-up=true` key, but nothing in the repository consumes it — it is inert, and setting it to `false` changes nothing. There is no built-in retention or auto-cleanup property in the audit service. The log grows monotonically; prune it with `DELETE /admin/v1/events` (for example, after archiving a period through the CSV export endpoint) or directly in the database.
 
 ## Use cases
 

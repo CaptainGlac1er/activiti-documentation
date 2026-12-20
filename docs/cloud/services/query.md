@@ -330,9 +330,9 @@ Accept: image/svg+xml
 
 | Property | Default | Description |
 |---|---|---|
-| `spring.cloud.stream.bindings.queryConsumer.destination` | `engineEvents` | Broker destination consumed for runtime events (env `ACT_QUERY_CONSUMER_DEST`). |
-| `spring.cloud.stream.bindings.queryConsumer.group` | `query` | Consumer group (env `ACT_QUERY_CONSUMER_GROUP`). |
-| `spring.cloud.stream.bindings.queryConsumer.contentType` | `application/json` | Message content type (env `ACT_QUERY_CONSUMER_CONTENT_TYPE`). |
+| `spring.cloud.stream.bindings.queryConsumer.destination` | `engineEvents` — reference-example / deployment-chart value, not a starter default | Broker destination consumed for runtime events (env `ACT_QUERY_CONSUMER_DEST`). |
+| `spring.cloud.stream.bindings.queryConsumer.group` | `query` — reference-example / deployment-chart value, not a starter default | Consumer group (env `ACT_QUERY_CONSUMER_GROUP`). |
+| `spring.cloud.stream.bindings.queryConsumer.contentType` | `application/json` — reference-example / deployment-chart value, not a starter default | Message content type (env `ACT_QUERY_CONSUMER_CONTENT_TYPE`). |
 | `spring.cloud.stream.bindings.queryConsumer.consumer.concurrency` | `1` | Consumer concurrency (env `ACT_QUERY_CONSUMER_CONCURRENCY`). |
 | `spring.cloud.stream.rabbit.bindings.queryConsumer.consumer.prefetch` | `20` | RabbitMQ prefetch per consumer (env `ACT_QUERY_CONSUMER_RABBIT_PREFETCH`). |
 | `activiti.cloud.messaging.destinations.engineEvents.name` | `engineEvents` | Default destination name for the engine-events scope (env `ACT_RB_ENG_EVT_DEST`). |
@@ -340,14 +340,20 @@ Accept: image/svg+xml
 | `activiti.cloud.rest.max-items` | `1000` | Maximum allowed `maxItems` (env `MAX_ITEMS_LIMIT`). |
 | `activiti.cloud.rest.max-items.enabled` | `true` | Enforce the `maxItems` cap (env `MAX_ITEMS_LIMIT_ENABLED`). |
 | `activiti.rest.enable-deletion` | `true` | Expose the `DELETE /admin/v1/...` endpoints. Set to `false` to disable. |
+| `activiti.features.query.task-count.cache.enabled` | `true` (bundled in `query-rest.properties`) | Short-lived in-memory cache for restricted task counts (`QueryFeatureToggles.FEATURE_TASK_COUNT_CACHE`). |
+| `activiti.features.query.process-instance-count.cache.enabled` | `true` (bundled in `query-rest.properties`) | Short-lived in-memory cache for restricted process-instance counts (`FEATURE_PROCESS_INSTANCE_COUNT_CACHE`). |
+| `activiti.cloud.query.pushed-counts.enabled` | `false` | Enable the pushed-counts WebSocket and recompute pipeline at startup. |
+| `activiti.features.query.pushed-counts.enabled` | `false` | Enable runtime pushed-count delivery and recompute (`FEATURE_PUSHED_COUNTS`); evaluated on every call. Requires `activiti.cloud.query.pushed-counts.enabled=true` to wire up the pipeline. |
+| `activiti.features.query.specifications.exists-subqueries.enabled` | `false` | Switches the process-instance and task search specifications between the legacy join-based queries (default) and `EXISTS` subquery-based queries (`FEATURE_EXISTS_SUBQUERIES`). |
 | `spring.query.liquibase.change-log` | `classpath:config/query/liquibase/master.xml` | Liquibase changelog for the query schema. |
 | `spring.query.liquibase.database-change-log-table` | `DATABASECHANGELOG_QUERY` | Liquibase change-log table name. |
+| `spring.query.liquibase.database-change-log-lock-table` | `DATABASECHANGELOGLOCK_QUERY` | Liquibase lock-table name. |
 | `activiti.cloud.messaging.partitioned` | `false` | Enable partitioned messaging for the engine events. |
 | `activiti.cloud.messaging.partition-count` | `1` | Number of partitions (partitioned mode). |
 | `activiti.cloud.messaging.instance-index` | `0` | Index of this consumer instance (partitioned mode). |
 | `spring.datasource.*` | — | Standard Spring Boot datasource properties (`url`, `username`, `password`, `driver-class-name`). |
 
-The consumer starter additionally sets JPA batched inserts for the event handlers (`spring.jpa.properties.hibernate.jdbc.batch_size=50`, `order_inserts=true`, `order_updates=true`) and disables Zipkin reporting (`spring.zipkin.enabled=false`).
+The consumer starter's `query-messaging.properties` sets the concurrency, prefetch, partitioning (`partitioned`, `instanceIndex`, `instanceCount`), and `queryEventsProducer` bindings — it sets **no** destination, group, or content type for `queryConsumer`; those come from the reference example application (`activiti-cloud-examples/activiti-cloud-query`) and the deployment charts. The starter additionally sets JPA batched inserts for the event handlers (`spring.jpa.properties.hibernate.jdbc.batch_size=50`, `order_inserts=true`, `order_updates=true`) and disables Zipkin reporting (`spring.zipkin.enabled=false`).
 
 ## Consistency and troubleshooting
 

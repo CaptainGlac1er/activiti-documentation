@@ -130,7 +130,7 @@ graph TD
 
 ## How Duplicate Filtering Works
 
-All auto-deployment modes enable duplicate filtering by default. This prevents unnecessary version bumps on every restart:
+All deployment-creating modes enable duplicate filtering by default — the `none` strategy deploys nothing, so there is nothing to filter. This prevents unnecessary version bumps on every restart:
 
 ```mermaid
 flowchart TD

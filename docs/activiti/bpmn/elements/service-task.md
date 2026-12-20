@@ -536,7 +536,7 @@ public class EmailConnector implements Connector {
         String text = context.getInBoundVariable("text");
 
         try {
-            javax.mail.Message message = mailSender.createMessage();
+            jakarta.mail.internet.MimeMessage message = mailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(message, true);
             helper.setFrom(fromAddress);
             helper.setTo(to);
@@ -1024,7 +1024,7 @@ public class EmailConnector implements Connector {
         String message = context.getInBoundVariable("message");
 
         try {
-            javax.mail.Message msg = mailSender.createMessage();
+            jakarta.mail.internet.MimeMessage msg = mailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(msg, true);
             helper.setFrom(fromAddress);
             helper.setTo(to);

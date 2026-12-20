@@ -21,16 +21,16 @@ flowchart TD
     C --> H[make install → helm upgrade --install<br/>activiti-cloud-full-example chart]
     V --> H
     H --> K[Kubernetes namespace pr-env-*<br/>runtime-bundle, query, audit, connector,<br/>identity-adapter, Keycloak, Liquibase]
-    K --> P[Post-install: patch Keycloak URL/realm<br/>into deployments + client secret]
+    K --> P[Post-install: read generated Keycloak client<br/>secret into local .env; acceptance prerequisites may patch deployments]
     P --> G[Gateway hosts: gateway-ns.* / identity-ns.*]
 ```
 
 Key facts about the Helm step (from the `Makefile`):
 
 - Chart: `activiti-cloud-full-example` inside the cloned full-chart repository (checked out to `.git/activiti-cloud-full-chart`).
-- Broker and topology are selected with Helm `--values` files: `rabbitmq-values.yaml` or `kafka-values.yaml`, plus `partitioned-values.yaml` / `non-partitioned-values.yaml` (partitioning) and `default-destinations-values.yaml` / `override-destinations-values.yaml` (destinations). The install script picks the partitioned/destinations variants from the `MESSAGING_PARTITIONED` and `MESSAGING_DESTINATIONS` choices.
+- Broker and topology are selected with Helm `--values` files: `rabbitmq-values.yaml` or `kafka-values.yaml`, plus `partitioned-values.yaml` / `non-partitioned-values.yaml` / `prefix-values.yaml` (partitioning) and `default-destinations-values.yaml` / `override-destinations-values.yaml` / `pdb-values.yaml` (destinations). The install script picks the partitioned/destinations variants from the `MESSAGING_PARTITIONED` and `MESSAGING_DESTINATIONS` choices; the Makefile consumes the normalized names directly as `${MESSAGING_PARTITIONED}-values.yaml` and `${MESSAGING_DESTINATIONS}-values.yaml`.
 - Fixed `--set` flags: `global.application.name=default-app`, `global.keycloak.clientSecret=<uuid>`, `global.gateway.http=false`, `global.gateway.domain=${GLOBAL_GATEWAY_DOMAIN}`.
-- Safety flags: `--atomic --wait --timeout 8m --create-namespace`.
+- Safety flags: `--atomic --wait --timeout 15m --create-namespace` (the 15-minute timeout is the default; override it with `HELM_INSTALL_TIMEOUT`).
 - `make clone-chart` requires a `GITHUB_TOKEN` environment variable.
 
 ## Deployed Components
@@ -52,15 +52,15 @@ Key facts about the Helm step (from the `Makefile`):
 The namespace (`PREVIEW_NAME`) is derived from the installation parameters:
 
 ```text
-pr-{environment-name}-{broker:0:6}-{p|n}-{d|o}
+pr-{environment-name}-{broker:0:6}-{p|n}-{d|o|p}
 ```
 
 | Segment | Values | Example |
 |---------|--------|---------|
 | `environment-name` | the `-n` argument | `my-env` |
 | `broker:0:6` | first 6 chars of the broker: `rabbit` (RabbitMQ) or `kafka` | `rabbit` |
-| `p\|n` | partitioned messaging: `p` or `n` | `n` |
-| `d\|o` | destination mode: `d` = default, `o` = override | `d` |
+| `p\|n` | partitioning: `p` for `partitioned` **and** `prefix`, `n` for `non-partitioned` | `n` |
+| `d\|o\|p` | destination mode: `d` = default, `o` = override, `p` = pdb | `d` |
 
 Examples: `pr-my-env-rabbit-n-d`, `pr-feature-x-kafka-p-o`.
 
@@ -79,11 +79,11 @@ The install tooling reads these variables:
 
 | Variable | Values / meaning |
 |----------|------------------|
-| `PREVIEW_NAME` | Generated namespace (see above); also accepted as direct input |
+| `PREVIEW_NAME` | Generated namespace (see above); `make install` can accept it as direct input, but `local-install.sh` regenerates it from the required `-n` argument |
 | `CLUSTER_NAME` | Target cluster (Rancher) |
 | `MESSAGING_BROKER` | `rabbitmq` or `kafka` |
-| `MESSAGING_PARTITIONED` | `true` or `false` |
-| `MESSAGING_DESTINATIONS` | `default` or `override` |
+| `MESSAGING_PARTITIONED` | `partitioned`, `non-partitioned`, or `prefix` — the normalized names the Makefile consumes as `${MESSAGING_PARTITIONED}-values.yaml`; the legacy boolean shorthand `true`/`false` (the `-pt` flag) normalizes to `partitioned`/`non-partitioned` |
+| `MESSAGING_DESTINATIONS` | `default`, `override`, or `pdb` — normalized to `default-destinations` / `override-destinations` / `pdb`, which the Makefile consumes as `${MESSAGING_DESTINATIONS}-values.yaml` |
 | `GLOBAL_GATEWAY_DOMAIN` | Base domain for gateway/identity hosts |
 | `GITHUB_TOKEN` | Required by `make clone-chart` |
 | `KUBECTL` | Optional path override for the kubectl binary |
@@ -97,7 +97,7 @@ The application layer is broker-agnostic: all services publish and consume throu
 | Flag | Values file applied | What it changes |
 |------|---------------------|-----------------|
 | `MESSAGING_BROKER` | `rabbitmq-values.yaml` / `kafka-values.yaml` | Which broker the chart deploys and the services configure against |
-| `MESSAGING_PARTITIONED` | `partitioned-values.yaml` / `non-partitioned-values.yaml` | Partitioned (ordering-preserving) production and consumption |
+| `MESSAGING_PARTITIONED` | `partitioned-values.yaml` / `non-partitioned-values.yaml` / `prefix-values.yaml` | Partitioned (ordering-preserving) production and consumption |
 
 The values files live in the example chart of the external `activiti-cloud-full-chart` repository (the same repository the chart itself is cloned from — see above), not in this repository. The Kafka topology itself (topics, partition counts, consumer group mapping) is therefore defined there and is not documented here. The partitioned choice also changes the generated namespace, for example `pr-my-env-kafka-p-d` — see [Namespace Naming](#namespace-naming).
 
@@ -153,13 +153,13 @@ Services expose `/v1/...` (user) and `/admin/v1/...` (admin) APIs; selected reso
 
 For example, listing process instances through the gateway is `GET http://gateway-{ns}.{domain}/query/v1/process-instances`. Endpoint details are documented in [Runtime Bundle Service](../services/runtime-bundle.md) and [Query Service](../services/query.md).
 
-Accessing locally:
+Accessing locally (the local-install flow port-forwards the Traefik ingress; the install script's next-steps output prints the same command):
 
 ```bash
-kubectl port-forward svc/ingress-nginx-controller 8080:80 -n default
+kubectl port-forward svc/traefik 8080:80 -n traefik
 ```
 
-then call `http://localhost:8080/` with the gateway `Host` header. See [Local Development Setup](../getting-started/local-setup.md#local-access) for the full `/etc/hosts` + port-forward procedure.
+then call `http://localhost:8080/` with the gateway `Host` header. (`scripts/setup-environment.sh` and the Playwright suite's `start-port-forward.sh` instead default to `svc/ingress-nginx-controller` in namespace `default` — the latter is overridable via `PORT_FORWARD_SERVICE`.) See [Local Development Setup](../getting-started/local-setup.md#local-access) for the full `/etc/hosts` + port-forward procedure.
 
 ## Removing a Deployment
 
@@ -174,7 +174,7 @@ This runs `helm uninstall {ns} --namespace {ns}` and then `kubectl delete ns {ns
 | Symptom | First things to check |
 |---------|-----------------------|
 | Pods not ready | `kubectl get pods -n {ns}`; logs of `runtime-bundle` and `activiti-cloud-query` |
-| Gateway not reachable | Port-forward active? Correct `Host` header? Ingress in namespace `default` |
+| Gateway not reachable | Port-forward active? Correct `Host` header? Ingress controller running (`traefik` in namespace `traefik` for the local-install flow) |
 | 401/403 on API calls | Keycloak URL/realm env vars on the service; client role (`ACTIVITI_USER` vs `ACTIVITI_ADMIN`) |
 | No data in query service | Consumer connected to the broker (`engineEvents` destination); consumer group lag |
 | Wrong image pulled | `local-values.yaml` tags; `pullPolicy` |

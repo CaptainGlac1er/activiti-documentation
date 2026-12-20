@@ -734,9 +734,9 @@ flowchart TD
 
 ### Caching Strategy
 
-```java
+```text
 // Transaction-scoped cache (CommandContext level)
-- Entity cache via DbSqlSession.insertNewEntity()
+- Entity cache via DbSqlSession.insert(Entity)
 - Entities inserted within a command are cached to avoid duplicate DB reads
 
 // Engine-scoped cache (ProcessEngineConfiguration level)

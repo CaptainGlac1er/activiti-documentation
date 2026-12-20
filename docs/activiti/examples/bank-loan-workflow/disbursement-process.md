@@ -301,7 +301,7 @@ taskRuntime.complete(
 | Parallel | All branches, no conditions | No - a small personal loan may skip the credit bureau |
 | **Inclusive** | All true branches, in parallel | Yes - each flag independently toggles one action |
 
-**Flags come from the caller.** The main process maps them as literal inputs on the call activity (`"type": "value"`), so this sub-process stays a dumb, reusable executor. If no flag is true at runtime, an inclusive gateway would take no outgoing flow — the caller therefore guarantees at least one flag is set.
+**Flags come from the caller.** The main process maps them as literal inputs on the call activity (`"type": "value"`), so this sub-process stays a dumb, reusable executor. **Precondition:** all three boolean variables (`issueStatement`, `notifyTreasury`, `updateCreditBureau`) must be set when starting `loanDisbursementProcess` — the documented sidecar sets all three to `true`. The gateway has no default flow: if no condition evaluates to `true`, the engine throws `ActivitiException("No outgoing sequence flow of element 'postDisbursementGateway' could be selected for continuing the process")`.
 
 ---
 

@@ -103,6 +103,7 @@ Both are annotated with `@ConnectorBinding`:
 | `connectorType` | `""` | When non-empty, the message's `connectorType` header must equal it exactly; must equal the service task `implementation` value |
 | `retry` | `0` | Max retries for a message rejected by the `condition` filter; `0` falls back to `activiti.connector.retry.default.max` (default `-1`, no retry) |
 | `retryDelay` | `0` | Seconds to wait between retries; `0` falls back to `activiti.connector.retry.default.delay` (default `0`) |
+| `integrationResultTimeout` | `""` | ISO-8601 duration (e.g. `PT30S`) that shortens how long the framework waits for this binding's integration result before cancelling the call and invoking the error handler; it can only shorten — values above `activiti.connector.integration-result-timeout` (default `PT25M`) fall back to the default |
 
 The framework builds a filter pipeline around each function: first the `condition` filter (a rejected message is requeued up to `retry` times, sleeping `retryDelay` seconds between attempts and incrementing an `x-retry-count` header), then an exact match on the `connectorType` header (a mismatch is discarded silently — this is how one binding can serve many connector types). The `input` channel is declared with `@InputBinding` on a channel interface method; Spring Cloud Stream binds it to the broker using `spring.cloud.stream.bindings.<channel>.*` properties.
 
@@ -272,7 +273,7 @@ public class PaymentProcessor implements ConsumerConnector<IntegrationRequest> {
 }
 ```
 
-Notes: `connectorType` must equal the service task `implementation` exactly; `condition = ""` skips the default `appVersion` range check (the reference connector does the same). `IntegrationResultBuilder.resultFor(request, connectorProperties)` reuses the request's `IntegrationContext`, stamps the connector identity from `ConnectorProperties`, and `buildMessage()` adds the `targetAppName` / `targetService` headers; `IntegrationResultSender` resolves the destination (see [destination resolution](#3-what-the-starter-wires)) and publishes. `IntegrationErrorBuilder.errorFor(request, connectorProperties, throwable)` wraps any `Throwable`; `CloudBpmnError(errorCode[, message | cause])` is the class the runtime bundle turns into a BPMN error. JSON-typed variables arrive as a deserialized tree and are converted with Jackson, the pattern the reference implementation uses:
+Notes: `connectorType` must equal the service task `implementation` exactly; `condition = ""` skips the default `appVersion` range check (the reference connector does the same). `IntegrationResultBuilder.resultFor(request, connectorProperties)` copies the request's `IntegrationContext` with the in-bound variables stripped — the request object itself is never mutated — stamps the connector identity from `ConnectorProperties`, and `buildMessage()` adds the `targetAppName` / `targetService` headers; `IntegrationResultSender` resolves the destination (see [destination resolution](#3-what-the-starter-wires)) and publishes. `IntegrationErrorBuilder.errorFor(request, connectorProperties, throwable)` wraps any `Throwable`; `CloudBpmnError(errorCode[, message | cause])` is the class the runtime bundle turns into a BPMN error. JSON-typed variables arrive as a deserialized tree and are converted with Jackson, the pattern the reference implementation uses:
 
 ```java
 public record PaymentDetails(BigDecimal amount, String currency) {}
@@ -314,6 +315,15 @@ activiti.cloud.messaging.function-router.group=${spring.application.name}
 | `rabbit.bindings...queue-name-group-only` | All listed destinations share a single queue named after the group (RabbitMQ) |
 
 **Function router.** `activiti.cloud.messaging.function-router.enabled` defaults to `false`, and the runtime bundle keeps it off in its own `metadata.properties` while declaring its consumer bindings as enabled routes (`routes.integrationResultsConsumer.enabled=true`, ...). Without the router — the default for a standalone connector — each `@InputBinding` channel gets its own consumer binding from the `bindings.<channel>.*` properties above. With the router enabled (for example through the environment in a full cluster), only the routes you have enabled with `routes.<channel>.enabled=true` are routed: their destinations are consumed through a single `functionRouterInput` binding (group = `activiti.cloud.messaging.function-router.group`) and each message is dispatched to the function whose `connectorType` matches the destination it was published to. The reply destinations (`integrationResult` / `integrationError`) are consumed by the **bundle**, not the connector — you do not configure them here.
+
+**Execution and timeout settings.** The messaging auto-configuration behind the bindings (`ConnectorConfiguration`, auto-configured with the starter) also exposes the connector app's execution settings:
+
+| Property | Default | Meaning |
+|----------|---------|---------|
+| `activiti.connector.integration-result-timeout` | `PT25M` (`Duration`) | Maximum time the framework waits for the connector function to finish before cancelling the invocation; on timeout the failure goes to the error handler (an `IntegrationError` is published). `@ConnectorBinding(integrationResultTimeout)` can only shorten it. |
+| `activiti.connector.async-executor.task-termination-timeout` | `20s` (`Duration`) | How long the connector's async executor waits for running tasks to terminate on shutdown. |
+| `activiti.connector.async-executor.cancel-remaining-tasks-on-close` | `true` | Whether the executor cancels remaining tasks when it closes. |
+| `activiti.connector.async-executor.virtual-threads` | `true` | Whether the executor runs connector functions on virtual threads. |
 
 ## In-bundle connectors
 

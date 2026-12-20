@@ -165,14 +165,16 @@ The script deletes any existing namespace with that name before deploying, so re
 
 ## Keycloak configuration
 
-The preview stack bundles its own Keycloak in the preview namespace. The realm and client default to `activiti` / `activiti` (override with the `KEYCLOAK_REALM` and `KEYCLOAK_CLIENT_ID` environment variables), and Helm generates a random client secret stored in the `activiti-keycloak-client` Kubernetes secret. The Keycloak admin username and password live in the `keycloak-admin-credentials` secret in the same namespace as the Keycloak pod.
+The preview stack bundles its own Keycloak in the preview namespace. The realm and client default to `activiti` / `activiti`, and Helm generates a random client secret stored in the `activiti-keycloak-client` Kubernetes secret. The Keycloak admin username and password live in the `keycloak-admin-credentials` secret in the same namespace as the Keycloak pod.
+
+The install script reads the `KEYCLOAK_REALM` and `KEYCLOAK_CLIENT_ID` environment variables (defaulting to `activiti` / `activiti`) and writes them into the generated `.env` for the acceptance-test environment. They are not passed as explicit Helm `--set` arguments. The immediate `local-install.sh` path only reads the generated client secret; however, the documented acceptance-prerequisites step patches workloads and consumes `KEYCLOAK_REALM`, so setting it can affect deployed services in that flow. `KEYCLOAK_CLIENT_ID` remains chart-dependent.
 
 The client secret is optional for the script:
 
 - If you set `KEYCLOAK_CLIENT_SECRET` in the environment, that value is used as-is.
 - Otherwise, after the Helm install the script reads the generated secret back from the `activiti-keycloak-client` secret in the preview namespace and writes it into the generated `.env`.
 
-There is no post-install patching of the service deployments — the bundled stack is configured entirely through Helm values. For local tooling and the acceptance tests, the token endpoint is `https://identity-<PREVIEW_NAME>.<GLOBAL_GATEWAY_DOMAIN>/auth/realms/activiti/protocol/openid-connect/token`.
+The immediate `local-install.sh` path does not patch service deployments; the subsequent acceptance-prerequisites step can patch them as described above. For local tooling and the acceptance tests, the token endpoint is `https://identity-<PREVIEW_NAME>.<GLOBAL_GATEWAY_DOMAIN>/auth/realms/<KEYCLOAK_REALM>/protocol/openid-connect/token` (the realm defaults to `activiti`).
 
 ## Image tags: local-values.local.yaml
 
@@ -218,6 +220,7 @@ helm upgrade ${PREVIEW_NAME} . \
   --values ${MESSAGING_PARTITIONED}-values.yaml \
   --values ${MESSAGING_DESTINATIONS}-values.yaml \
   --values ${LOCAL_VALUES_FILE} \
+  $(foreach f,$(EXTRA_VALUES_FILES),--values $(f)) \
   --namespace ${PREVIEW_NAME} \
   --create-namespace \
   --atomic \
@@ -225,7 +228,7 @@ helm upgrade ${PREVIEW_NAME} . \
   --timeout $(or $(HELM_INSTALL_TIMEOUT),15m)
 ```
 
-The three messaging values files select the broker type, the partitioning variant, and the destinations variant. The script also passes `scripts/ci/preview-values/pushed-counts.yaml` as an extra values file. The last `--values` is the (conditional) local image-override file — the install script passes the repo's `local-values.local.yaml` (or the legacy `local-values.yaml`) as an absolute path; the Makefile only adds it when `LOCAL_VALUES_FILE` is set. `--atomic` rolls back automatically if the install fails; the default 15-minute timeout can be overridden with `HELM_INSTALL_TIMEOUT`.
+The three messaging values files select the broker type, the partitioning variant, and the destinations variant. The script also passes `scripts/ci/preview-values/pushed-counts.yaml` as an extra values file after the local image-override file, so it is the last `--values` file. The install script passes the repo's `local-values.local.yaml` (or the legacy `local-values.yaml`) as an absolute path; the Makefile only adds it when `LOCAL_VALUES_FILE` is set. `--atomic` rolls back automatically if the install fails; the default 15-minute timeout can be overridden with `HELM_INSTALL_TIMEOUT`.
 
 ## Local access
 
@@ -277,7 +280,7 @@ Written to `activiti-cloud-acceptance-tests-playwright/.env`:
 | `GATEWAY_URL` | `http://gateway-<PREVIEW_NAME>.<GLOBAL_GATEWAY_DOMAIN>:8080` |
 | `SSO_PROTOCOL` | `http` |
 | `IDENTITY_HOST` | `identity-<PREVIEW_NAME>.<GLOBAL_GATEWAY_DOMAIN>:8080` |
-| `SSO_HOST` | `https://identity-<PREVIEW_NAME>.<GLOBAL_GATEWAY_DOMAIN>/auth/realms/activiti/protocol/openid-connect/token` |
+| `SSO_HOST` | `https://identity-<PREVIEW_NAME>.<GLOBAL_GATEWAY_DOMAIN>/auth/realms/<KEYCLOAK_REALM>/protocol/openid-connect/token` |
 | `REALM` / `KEYCLOAK_REALM` | `activiti` (or your `KEYCLOAK_REALM` override) |
 | `KEYCLOAK_CLIENT_ID` | `activiti` (or your `KEYCLOAK_CLIENT_ID` override) |
 | `KEYCLOAK_CLIENT_SECRET` | Your `KEYCLOAK_CLIENT_SECRET` value, or the secret read from the cluster's `activiti-keycloak-client` secret |
@@ -301,7 +304,7 @@ Variables you set:
 | Variable | Purpose |
 |----------|---------|
 | `KEYCLOAK_CLIENT_SECRET` | Optional. If unset, the script reads the generated secret from the cluster's `activiti-keycloak-client` secret after install |
-| `KEYCLOAK_REALM` / `KEYCLOAK_CLIENT_ID` | Override the bundled preview realm/client (default `activiti` / `activiti`) |
+| `KEYCLOAK_REALM` / `KEYCLOAK_CLIENT_ID` | Written into the generated `.env` for the acceptance tests (default `activiti` / `activiti`); not passed as explicit Helm `--set` arguments, and the acceptance-prerequisites step can consume `KEYCLOAK_REALM` — see [Keycloak configuration](#keycloak-configuration) |
 | `GITHUB_TOKEN` | Used by the Makefile to clone `activiti-cloud-full-chart` |
 | `HELM_INSTALL_TIMEOUT` | Override the 15-minute Helm install timeout |
 

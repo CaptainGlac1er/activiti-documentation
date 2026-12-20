@@ -46,10 +46,10 @@ Cloud is a platform, not a dependency. Before committing, verify the runtime pre
 
 | Requirement | What it is |
 |-------------|------------|
-| Kubernetes cluster | The stack deploys with Helm (the `activiti-cloud-full-chart` chart); the local setup script drives `helm upgrade --install` into its own namespace (`pr-<env>-<broker>-<p\|n>-<d\|o>`) |
+| Kubernetes cluster | The stack deploys with Helm (the `activiti-cloud-full-chart` chart); the local setup script drives `helm upgrade --install` into its own namespace (`pr-<env>-<broker>-<p\|n>-<d\|o\|p>`) |
 | Messaging broker | RabbitMQ (default) or Kafka, selected at install time; deployed by the chart, or your own. All inter-service communication goes through it |
-| Keycloak | A realm issuing bearer tokens (source default realm `activiti`; the local install script defaults it to `alfresco`) with the `activiti-keycloak` client and a client secret; every service validates tokens from it |
-| API gateway | The single entry point; routes by path prefix (`/rb`, `/query`, `/audit`, ...) and enforces the role-based URL constraints |
+| Keycloak | A realm issuing bearer tokens (default realm `activiti`; the local install script's bundled preview Keycloak uses the same realm and an `activiti` client) with the `activiti-keycloak` client and a client secret; every service validates tokens from it |
+| API gateway | The single entry point in the reference/example deployment; routes by path prefix (`/rb`, `/query`, `/audit`, ...) and enforces its configured role-based URL constraints. The library has no default URL constraints; verify chart-managed behavior for a custom deployment |
 | Databases | One per read/write owner: engine database (runtime bundle), query database (query service), audit database (audit service), plus the messages service store |
 | Toolchain | Java 25 and Maven to build bundles and connectors (the 9.1.0 development line runs Spring Boot 4.0.9; the 9.0.0 release ran 3.5.7); `kubectl`, `helm`, `yq`, `git` for the deployment |
 
@@ -110,7 +110,7 @@ The decision rule is in the [Connectors Overview](../connectors/overview.md#conn
 | Layer | Standalone | Cloud |
 |-------|------------|-------|
 | Authentication | Your application's Spring Security chain (or none); the engine takes its principal from the security context through `SecurityContextPrincipalProvider` / `SecurityManager` | Keycloak bearer tokens validated by every service; the JWT `preferred_username` becomes the engine's acting user, so instances and audit events carry the real actor |
-| URL authorization | Your app's route protection | `authorizations.security-constraints` per service: `ACTIVITI_USER` on `/v1/*`, `ACTIVITI_ADMIN` on `/admin/*` by default |
+| URL authorization | Your app's route protection | Deployment-configured `authorizations.security-constraints`; the reference/example uses `ACTIVITI_USER` on `/v1/*` and `ACTIVITI_ADMIN` on `/admin/*`. The library has no default URL constraints, and method-level runtime authorization still applies |
 | Data scoping | The engine's `activiti-spring-security-policies` module (`SecurityPoliciesManager` model: users/groups × keys × READ/WRITE) and BPMN candidate users/groups | The **same** `activiti.security.policies` model, but applied per service — the runtime bundle filters engine queries, the query service filters the read model, the audit service filters the event log. Configuring a policy means configuring it in every service that should enforce it |
 | User/group directory | Your `UserGroupManager` / `PrincipalIdentityProvider` beans | The identity adapter (or your own bridge) serves user/group lookup from Keycloak |
 
@@ -126,19 +126,18 @@ The mechanics: [Identity and Security](../architecture/identity.md) for tokens, 
 
 ## The engine version question
 
-Activiti Cloud does not track the engine's moving head — it ships a specific engine release:
+Activiti Cloud does not track the engine's moving head — each cloud line pins a specific engine version through its `activiti.version` property:
 
-| Fact | Value |
-|------|-------|
-| Cloud platform version | 9.0.0 |
-| Engine pinned by the platform | `9.0.0` — the cloud BOMs import `org.activiti:activiti-api-dependencies:9.0.0` with `activiti.version=9.0.0` |
-| Engine release date | 2026-03-05 — the same day as the cloud 9.0.0 release |
-| Standalone engine since then | The engine's default branch has moved on to `9.1.0-SNAPSHOT` (latest pre-release tag `9.1.0-alpha.14`, 2026-04-22) |
+| Cloud line | Engine pinned (`activiti.version`) | Where it is set |
+|------------|-------------------------------------|-----------------|
+| 9.0.0 (stable, released 2026-03-05) | `9.0.0` — the same engine release, tagged the same day | `activiti-cloud-api/pom.xml`, `activiti-cloud-service-common/pom.xml`, `activiti-cloud-runtime-bundle-service/pom.xml`, and `activiti-cloud-query-service/pom.xml` at the cloud `9.0.0` tag; `activiti-cloud-api` additionally imports the `org.activiti:activiti-api-dependencies:9.0.0` BOM |
+| 9.1.0-SNAPSHOT (development line) | `9.1.0-alpha.133` | the same four poms on the cloud default branch |
 
 The implications:
 
-- A Cloud deployment runs exactly engine 9.0.0 semantics. When you verify an engine API, attribute, or BPMN behavior against the platform, check the engine's `9.0.0` tag — not the engine HEAD, which is already ahead.
-- New engine features (9.1.x) reach standalone users first; Cloud users receive them with a future cloud platform release. If a roadmap item depends on an engine feature newer than 9.0.0, plan for the platform release that carries it.
+- A Cloud 9.0.0 deployment runs exactly engine 9.0.0 semantics. When you verify an engine API, attribute, or BPMN behavior against the 9.0.0 platform, check the engine's `9.0.0` tag — not the engine HEAD, which is already ahead.
+- The 9.1.0 development line resolves engine `9.1.0-alpha.133` through the poms above — a pre-release that may not correspond to any tagged engine release. Verify 9.1.x behavior against the version the cloud poms pin, not against engine tags or the engine HEAD.
+- New engine features (9.1.x) reach standalone users first; Cloud users receive them with a future cloud platform release. If a roadmap item depends on an engine feature newer than the pinned alpha, plan for the platform release that carries it.
 - The platform's own toolchain is pinned too: Java 25, Spring Boot 4.0.9 on the 9.1.0 development line (3.5.7 in the 9.0.0 release) — a bundle or connector you build must match.
 
 ## Migration checklist

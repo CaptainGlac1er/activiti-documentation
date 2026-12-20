@@ -77,7 +77,8 @@ public class MultiTypeHandler implements BpmnParseHandler {
 The `setPreBpmnParseHandlers`, `setCustomDefaultBpmnParseHandlers`, and `setPostBpmnParseHandlers` methods exist on `ProcessEngineConfigurationImpl` (not the `ProcessEngineConfiguration` interface):
 
 ```java
-ProcessEngineConfigurationImpl config = new ProcessEngineConfigurationImpl();
+ProcessEngineConfigurationImpl config = (ProcessEngineConfigurationImpl) ProcessEngineConfiguration
+    .createStandaloneInMemProcessEngineConfiguration();
 
 // Pre-parse (runs before built-in handlers)
 config.setPreBpmnParseHandlers(Arrays.asList(

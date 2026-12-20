@@ -33,7 +33,7 @@ flowchart TD
 - **Timer Start Event** - Cron schedule (`0 0 2 * * ?`) built into the process definition
 - **Zero User Tasks** - Fully unattended; no human in the loop
 - **Parallel Multi-Instance** - One service task instance per account, all running concurrently over `${accountsDue}`
-- **Automatic Job Retry** - `activiti:failedJobRetryTimeCycle="R3/PT5M"`
+- **Automatic Job Retry** - the `activiti:failedJobRetryTimeCycle` extension element (`R3/PT5M`) on the posting task
 - **Reconciliation Gate** - The batch only completes when totals reconcile; otherwise it terminates in a visible, auditable state
 
 ---
@@ -184,10 +184,13 @@ If the ledger is down at 02:00, the batch *aborts* — it does not guess, does n
 <bpmn:serviceTask id="postInterestTask"
                   name="Post Interest"
                   implementation="interestPostingService"
-                  activiti:async="true"
-                  activiti:failedJobRetryTimeCycle="R3/PT5M">
+                  activiti:async="true">
   <bpmn:incoming>flowToPostInterest</bpmn:incoming>
   <bpmn:outgoing>flowToReconcileBatch</bpmn:outgoing>
+
+  <bpmn:extensionElements>
+    <activiti:failedJobRetryTimeCycle>R3/PT5M</activiti:failedJobRetryTimeCycle>
+  </bpmn:extensionElements>
 
   <bpmn:multiInstanceLoopCharacteristics isSequential="false"
                                          activiti:collection="${accountsDue}"
@@ -203,7 +206,7 @@ If the ledger is down at 02:00, the batch *aborts* — it does not guess, does n
 | `isSequential` | `false` | **Parallel** - all accounts post concurrently |
 | `activiti:collection` | `${accountsDue}` | The list of accounts from the extract |
 | `activiti:elementVariable` | `account` | Per-instance name for the current account |
-| `activiti:failedJobRetryTimeCycle` | `R3/PT5M` | Retry a failed job 3 times at 5-minute intervals |
+| `activiti:failedJobRetryTimeCycle` *(extension element)* | `R3/PT5M` | Three total attempts at 5-minute intervals (initial attempt plus two retries) |
 
 **How it works:**
 1. The engine creates **one execution token per element** of `accountsDue` and runs them in parallel (bounded by the async executor thread pool)
@@ -213,8 +216,8 @@ If the ledger is down at 02:00, the batch *aborts* — it does not guess, does n
 
 **Automatic Job Retry:**
 - Each instance runs as a job (the task is `activiti:async="true"`)
-- If the ledger call fails *transiently* (timeout, lock), the job does not fail the batch — it is re-scheduled **3 times at 5-minute intervals**
-- Only after the retries are exhausted does the failure surface (and fail the instance), which the reconciliation gate then turns into a visible `batchFailed` outcome
+- If the ledger call fails *transiently* (timeout, lock), the job is re-scheduled with **three total attempts at 5-minute intervals** (the initial attempt plus two retries)
+- If retries are exhausted, the job is moved to the dead-letter job instead of continuing the outgoing sequence flow; `reconcileBatchTask` and `reconciliationGateway` are not invoked automatically. Handle dead-letter jobs explicitly if you need a visible `batchFailed` outcome
 - Contrast: the committee approval in the main process uses a **completion condition** for early exit; the batch loop deliberately has **none** — every account must post
 
 **Service Delegate:** `InterestPostingService`
@@ -461,11 +464,14 @@ public class BatchReconciliationService implements Connector {
 ### 3. Automatic Job Retry
 
 ```xml
-<serviceTask ... activiti:async="true"
-             activiti:failedJobRetryTimeCycle="R3/PT5M"/>
+<serviceTask ... activiti:async="true">
+  <extensionElements>
+    <activiti:failedJobRetryTimeCycle>R3/PT5M</activiti:failedJobRetryTimeCycle>
+  </extensionElements>
+</serviceTask>
 ```
 
-**Retry cycle format:** `R<n>/PT<m>M` = retry `n` times, one attempt every `m` minutes.
+**Retry cycle format:** `R<n>/PT<m>M` = `n` total attempts, with attempts spaced `m` minutes apart.
 
 **When to use:**
 - The failure is *transient* (network timeout, database lock) and a re-attempt is safe and idempotent

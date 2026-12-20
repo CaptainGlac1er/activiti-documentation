@@ -101,7 +101,7 @@ The aggregator releases a group when the **release strategy** (`MessageSentRelea
 | 1 | `StartMessagePayloadGroupProcessor` | `START_MESSAGE_DEPLOYED` + `MESSAGE_SENT` | One `StartMessagePayload` per buffered `MESSAGE_SENT` (sorted by timestamp), tagged `messagePayloadType=StartMessagePayload` |
 | 2 | `ReceiveMessagePayloadGroupProcessor` | `MESSAGE_WAITING` + `MESSAGE_SENT` | One `ReceiveMessagePayload` from the earliest buffered `MESSAGE_SENT`, tagged `messagePayloadType=ReceiveMessagePayload` |
 
-Aggregator defaults (set by `MessageConnectorAggregatorFactoryBean`): `completeGroupsWhenEmpty=true`, `expireGroupsUponCompletion=true`, `sendPartialResultOnExpiry=true`, `popSequence=false`. After each release the aggregator removes completed messages from the group (`afterRelease`), and when a group becomes empty it is completed and (by default) expired, so a group is reusable for the next correlation cycle of the same message name.
+Aggregator defaults (set by `MessagesCoreAutoConfiguration.messageConnectorAggregator()`): `completeGroupsWhenEmpty=true`, `expireGroupsUponCompletion=true`, `sendPartialResultOnExpiry=true`, `popSequence=false`. After each release the aggregator removes completed messages from the group (`afterRelease`), and when a group becomes empty it is completed and (by default) expired, so a group is reusable for the next correlation cycle of the same message name.
 
 ### Handler advice (side-effect handling)
 

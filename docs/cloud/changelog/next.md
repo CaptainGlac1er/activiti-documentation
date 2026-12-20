@@ -9,7 +9,7 @@ description: "Changes currently staged on the Activiti Cloud develop branch for 
 
 The changes below are currently staged on the `develop` branch of `activiti-cloud` for the next release, version `9.1.0`. This page is a point-in-time snapshot — **last checked at commit `a6ccc9b5fb` (2026-12-03)** — and the final release content may differ.
 
-The platform baseline is already in place: Spring Boot 4.0.9, Spring Framework 7.0.9 (pinned for CVE-2026-47884 / CVE-2026-47890), Java 25, and the dual Jackson 3 / Jackson 2 stack all shipped with [8.8.1](./v8-8-1.md) and [8.8.2](./v8-8-2.md). Everything listed here is new on top of that baseline.
+The platform baseline has evolved across [8.8.1](./v8-8-1.md) and [8.8.2](./v8-8-2.md): 8.8.1 moves to Spring Boot 4.0.6, while 8.8.2 uses Spring Boot 4.0.9 with Spring Framework 7.0.10 supplied by the Boot BOM. Java 25 and the dual Jackson 3 / Jackson 2 stack are also part of this baseline. Everything listed here is new on top of that baseline.
 
 ## Breaking Changes & Mitigations
 

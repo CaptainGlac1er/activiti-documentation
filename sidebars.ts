@@ -150,6 +150,7 @@ const sidebars: SidebarsConfig = {
         'cloud/changelog/v8-3-1',
         'cloud/changelog/v8-3-0',
         'cloud/changelog/v8-2-0',
+        'cloud/changelog/v8-1-1',
         'cloud/changelog/v8-1-0',
       ],
     },

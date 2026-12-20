@@ -569,6 +569,7 @@ public class ProcessPayloadBuilder {
 
 ```java
 public class CreateProcessInstancePayload implements Payload {
+    private String id;
     private String processDefinitionId;
     private String processDefinitionKey;
     private String name;
@@ -657,6 +658,7 @@ ProcessInstance instance = processRuntime.start(payload);
 
 ```java
 public class StartMessagePayload implements Payload {
+    private String id;
     private String name;
     private String businessKey;
     private Map<String, Object> variables;
@@ -686,6 +688,7 @@ ProcessInstance instance = processRuntime.start(payload);
 
 ```java
 public class MessageEventPayload implements Payload {
+    private String id;
     private String name;
     private String correlationKey;
     private String businessKey;
@@ -722,6 +725,7 @@ String correlationKey = payload.getCorrelationKey();
 
 ```java
 public class SignalPayload implements Payload {
+    private String id;
     private String name;
     private Map<String, Object> variables;
 }
@@ -750,6 +754,7 @@ processRuntime.signal(payload);
 
 ```java
 public class SetProcessVariablesPayload implements Payload {
+    private String id;
     private String processInstanceId;
     private Map<String, Object> variables;
 }
@@ -772,6 +777,7 @@ processRuntime.setVariables(
 
 ```java
 public class RemoveProcessVariablesPayload implements Payload {
+    private String id;
     private String processInstanceId;
     private List<String> variableNames;
 }
@@ -796,6 +802,7 @@ processRuntime.removeVariables(
 
 ```java
 public class SuspendProcessPayload implements Payload {
+    private String id;
     private String processInstanceId;
 }
 ```
@@ -806,6 +813,7 @@ public class SuspendProcessPayload implements Payload {
 
 ```java
 public class ResumeProcessPayload implements Payload {
+    private String id;
     private String processInstanceId;
 }
 ```
@@ -816,6 +824,7 @@ public class ResumeProcessPayload implements Payload {
 
 ```java
 public class DeleteProcessPayload implements Payload {
+    private String id;
     private String processInstanceId;
     private String reason;
 }
@@ -837,6 +846,7 @@ public class DeleteProcessPayload implements Payload {
 
 ```java
 public class GetProcessInstancesPayload implements Payload {
+    private String id;
     private Set<String> processDefinitionKeys;
     private String businessKey;
     private boolean suspendedOnly;
@@ -924,6 +934,7 @@ public interface IntegrationContext {
     Integer getProcessDefinitionVersion();
     String getBusinessKey();
     String getConnectorType();
+    String getServiceTaskType();
     String getAppVersion();
     String getClientId();
     String getClientName();
@@ -939,6 +950,8 @@ public interface IntegrationContext {
     <T> T getInBoundVariable(String name, Class<T> type);
     <T> T getOutBoundVariable(String name);
     <T> T getOutBoundVariable(String name, Class<T> type);
+
+    boolean hasEphemeralVariables();
 }
 ```
 

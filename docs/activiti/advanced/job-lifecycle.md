@@ -617,11 +617,13 @@ spring:
 
 | Scenario | Recommended Settings | Rationale |
 |----------|---------------------|-----------|
-| **High throughput** | `corePoolSize: 8`, `maxPoolSize: 32`, `queueSize: 1000`, `maxJobsPerAcquisition: 50` | Maximizes parallel job processing |
-| **Resource constrained** | `corePoolSize: 2`, `maxPoolSize: 4`, `queueSize: 50` | Minimizes memory and thread overhead |
-| **Heavy timer workloads** | `maxTimerJobsPerAcquisition: 100`, `defaultTimerJobAcquireWaitTime: 1000` | Processes timers more aggressively |
+| **High throughput** | `core-pool-size: 8`, `max-pool-size: 32`, `queue-size: 1000`, `max-async-jobs-due-per-acquisition: 50` | Maximizes parallel job processing |
+| **Resource constrained** | `core-pool-size: 2`, `max-pool-size: 4`, `queue-size: 50` | Minimizes memory and thread overhead |
+| **Heavy timer workloads** | `max-timer-jobs-per-acquisition: 100`, `default-timer-job-acquire-wait-time-in-millis: 1000` | Processes timers more aggressively |
 | **External MQ integration** | `message-queue-mode: true` | Disables internal async acquisition |
-| **Clustered deployment** | `lockTime: 300000`, `resetInterval: 60000`, unique `lockOwner` | Ensures fast recovery of stalled nodes |
+| **Clustered deployment** | `timer-lock-time-in-millis: 300000`, `async-job-lock-time-in-millis: 300000`, `reset-expired-jobs-interval: 60000` | Ensures fast recovery of stalled nodes |
+
+> **Note:** `lockOwner` is an internal engine field (`ProcessEngineConfigurationImpl#setAsyncExecutorLockOwner`), not a Spring Boot property — in a cluster each executor needs a unique owner, set programmatically.
 
 ### Programmatic Configuration
 

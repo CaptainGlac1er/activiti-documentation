@@ -69,22 +69,22 @@ flowchart LR
     AS <--> ADB[(Audit database)]
 ```
 
-The runtime bundle owns the engine database. The query, audit, and messages services own their own databases, populated from broker events rather than by reading the engine directly.
+The runtime bundle owns the engine database. The query and audit services own their own databases, populated from broker events rather than by reading the engine directly. The messages service is the exception: it does not project engine events at all — it holds BPMN message-correlation group state from the `messageEvents` stream, in memory by default, with optional JDBC or Redis-backed stores (see [Messages Service](../services/messages.md)).
 
 ## Services behind the gateway
 
-Clients do not call services directly. Every HTTP request goes to the API gateway, which forwards it to the right service based on the path prefix and enforces authentication. The runtime bundle additionally splits its API into a user-facing part and an admin part:
+Clients do not call services directly in the reference/example deployment. The API gateway forwards each HTTP request to the right service based on the path prefix and enforces authentication; custom gateway rules are deployment-specific. The runtime bundle additionally splits its API into a user-facing part and an admin part:
 
 | Gateway prefix | Service | Notes |
 |----------------|---------|-------|
-| `/rb/v1/...` | Runtime bundle | Process and task operations; requires the `ACTIVITI_USER` role |
-| `/rb/admin/v1/...` | Runtime bundle (admin) | Cross-user administrative operations; requires the `ACTIVITI_ADMIN` role |
+| `/rb/v1/...` | Runtime bundle | Process and task operations; the reference/example maps this prefix to `ACTIVITI_USER` |
+| `/rb/admin/v1/...` | Runtime bundle (admin) | Cross-user administrative operations; the reference/example maps this prefix to `ACTIVITI_ADMIN` |
 | `/query/v1/...` | Query service | Read-side queries for process instances, tasks, definitions, and variables |
 | `/audit/v1/...` | Audit service | Event history queries |
 | `/identity-adapter-service/v1/...` | Identity adapter | User and group search and management |
 | `/notifications/...` | Notifications GraphQL | GraphQL query endpoint (`/graphql`) and WebSocket subscriptions (`/v2/ws/graphql`) |
 
-Authentication uses Keycloak bearer tokens from the configured realm (`keycloak.realm`, env var `ACT_KEYCLOAK_REALM`; default `activiti` — the local install script's bundled preview Keycloak uses the same realm and an `activiti` client). Role-based access control is applied per path: the `ACTIVITI_USER` role covers the `/v1/*` endpoints and `ACTIVITI_ADMIN` covers the `/admin/*` endpoints.
+Authentication uses Keycloak bearer tokens from the configured realm (`keycloak.realm`, env var `ACT_KEYCLOAK_REALM`; default `activiti` — the local install script's bundled preview Keycloak uses the same realm and an `activiti` client). In the reference/example deployment, role-based access control is applied per path: `ACTIVITI_USER` covers `/v1/*` and `ACTIVITI_ADMIN` covers `/admin/*`. The library itself has no default URL constraints, method-level runtime authorization remains separate, and chart-managed gateway rules should be verified for a custom deployment.
 
 Three flows illustrate how the pieces interact. Starting a process instance: the client POSTs to `/rb/v1/process-instances`, the runtime bundle hands the payload to the engine, and the engine publishes process and task events to the broker. Completing a user task: the client POSTs to `/rb/v1/tasks/{taskId}/complete`, the engine completes the task and, if that was the last pending activity, the process instance, and the corresponding completion events flow through the broker. Reading state: the query and audit services update their stores from those broker events, so a read a moment after a write reflects the committed state, but a read immediately after a write can still see the previous one.
 

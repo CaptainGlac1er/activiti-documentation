@@ -16,6 +16,15 @@ This section contains fully working examples that demonstrate common Activiti wo
 | [Order Management Workflow](./order-management-workflow/summary.md) | End-to-end order processing with payment, inventory, and shipping sub-processes | 9 files |
 | [Bank Loan Workflow](./bank-loan-workflow/summary.md) | Multi-team loan lifecycle with an embedded sub-process, committee multi-instance approval, a regulatory signal, and an unattended nightly batch process | 9 files |
 
+> **Provenance:** both walkthroughs above are documentation-original examples written for this site — neither exists in the Activiti engine repository. For runnable upstream code, the engine repository ships an [`activiti-examples`](https://github.com/Activiti/Activiti/tree/develop/activiti-examples) module set:
+>
+> - `activiti-api-basic-process-example` — simple example using the ProcessRuntime APIs only
+> - `activiti-api-basic-task-example` — simple example using the TaskRuntime APIs only
+> - `activiti-api-basic-full-example-bean` / `activiti-api-basic-full-example-nobean` — examples combining the ProcessRuntime and TaskRuntime APIs (`-bean` and `-nobean` variants)
+> - `activiti-api-basic-connector-example` — example application with connector definitions (`connectors/` resources) that its processes invoke
+> - `activiti-api-spring-integration-example` — example combining Spring Integration and the ProcessRuntime APIs
+> - `activiti-api-web-example` — web application example
+
 ## How to Use These Examples
 
 Each example includes:

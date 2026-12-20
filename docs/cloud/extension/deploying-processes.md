@@ -454,7 +454,7 @@ sequenceDiagram
 
 ## Production notes
 
-- **Who may deploy.** Your controller sits under `/admin/v1/editor`, protected by default with the `ACTIVITI_ADMIN` role (`/admin/*` → `ACTIVITI_ADMIN`, `/v1/*` → `ACTIVITI_USER`; see [Identity and Security](../architecture/identity.md)). For a dedicated deployer role, add a constraint for your path:
+- **Who may deploy.** Your controller sits under `/admin/v1/editor`. The reference/example deployment maps `/admin/*` to `ACTIVITI_ADMIN` and `/v1/*` to `ACTIVITI_USER` (see [Identity and Security](../architecture/identity.md)); the library has no default URL constraints, and method-level runtime authorization is separate. For a dedicated deployer role, add a constraint for your path:
 
   ```properties
   authorizations.security-constraints[2].authRoles[0]=PROCESS_DEPLOYER

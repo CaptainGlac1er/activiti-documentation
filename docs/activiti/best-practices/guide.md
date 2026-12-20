@@ -1145,7 +1145,7 @@ flowchart TD
 <bpmn:boundaryEvent id="errorBoundary"
                     attachedToRef="paymentTask"
                     cancelActivity="true">
-  <bpmn:errorEventDefinition bpmn:errorRef="PaymentError"/>
+  <bpmn:errorEventDefinition errorRef="PaymentError"/>
 </bpmn:boundaryEvent>
 
 <bpmn:sequenceFlow id="errorFlow" sourceRef="errorBoundary" targetRef="errorHandler"/>

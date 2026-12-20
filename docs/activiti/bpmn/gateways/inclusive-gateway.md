@@ -102,7 +102,7 @@ Simple OR decision with multiple conditions:
 **Behavior:**
 - If `sendEmail=true`, `sendSMS=true`, `sendPush=false` → Email and SMS sent in parallel
 - If all three are true → All three sent in parallel
-- If all are false → Process stalls (unless default flow defined)
+- If all are false → the engine throws an exception (`No outgoing sequence flow of element '...' could be selected for continuing the process`) and the command fails — unless a default flow is defined
 
 ### 2. Inclusive Gateway with Default Flow
 
@@ -338,7 +338,7 @@ for (Execution execution : gatewayExecutions) {
 ## Best Practices
 
 1. **Clear Conditions** - Make conditions mutually understandable
-2. **Default Flow** - Always define a default flow to prevent stalls
+2. **Default Flow** - Always define a default flow to prevent failures when no conditions match
 3. **Parallel Awareness** - Remember selected paths run in parallel
 4. **Variable Scope** - Be aware that sibling execution variables are lost at join. Only variables set on the parent/scope execution persist after the gateway completes. Use `execution.setVariableLocal()` carefully and prefer setting variables on the parent scope.
 5. **Performance** - Too many parallel paths can impact performance
@@ -347,7 +347,7 @@ for (Execution execution : gatewayExecutions) {
 
 ## Common Pitfalls
 
-- **No Conditions True** - Process stalls without default flow
+- **No Conditions True** - Without a default flow, the engine throws an exception (the command fails)
 - **Variable Conflicts** - Different paths setting same variables
 - **Unintended Parallelism** - Forgetting paths execute concurrently
 - **Complex Conditions** - Hard to debug overlapping conditions

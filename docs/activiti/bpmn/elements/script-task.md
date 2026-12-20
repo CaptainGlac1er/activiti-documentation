@@ -54,7 +54,7 @@ The Nashorn JavaScript engine is now bundled in the core, so `scriptFormat="java
 </scriptTask>
 ```
 
-> **Note:** `activiti:scriptFormat="java"` and `activiti:scriptFormat="beanshell"` are **not supported** by default. Java code should use Service Tasks with `activiti:class` instead. BeanShell requires additional setup and is not included by default.
+> **Note:** `scriptFormat="java"` and `scriptFormat="beanshell"` are **not supported** by default. Java code should use Service Tasks with `activiti:class` instead. BeanShell requires additional setup and is not included by default.
 
 ## Configuration Options
 
@@ -81,7 +81,7 @@ Specify if script is inline or external:
 </scriptTask>
 ```
 
-> **Note:** The `activiti:resource` attribute is **not supported** for ScriptTasks in Activiti. Scripts must be defined inline.
+> **Note:** The `resource` attribute is **not supported** for ScriptTasks in Activiti. Scripts must be defined inline.
 
 > **Note:** The script body must be placed in a `<script>` child element. Text written directly under `<scriptTask>` is not parsed — the task's script stays null, the engine logs a warning when parsing the process, and the process validator reports a `SCRIPT_TASK_MISSING_SCRIPT` error for the task.
 
@@ -304,7 +304,7 @@ Boundary events must be **siblings** of the script task (not nested inside it):
 <sequenceFlow id="flow3" sourceRef="groovyProcess" targetRef="end"/>
 ```
 
-> **Note:** `activiti:scriptFormat="java"` and `activiti:scriptFormat="beanshell"` are **not supported** by default. Java code should use Service Tasks with `activiti:class` instead. BeanShell requires additional setup and is not included by default.
+> **Note:** `scriptFormat="java"` and `scriptFormat="beanshell"` are **not supported** by default. Java code should use Service Tasks with `activiti:class` instead. BeanShell requires additional setup and is not included by default.
 
 ## Runtime API Usage
 

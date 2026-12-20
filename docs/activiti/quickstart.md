@@ -19,7 +19,7 @@ Ensure the following are installed before beginning:
 
 | Requirement | Version | Purpose |
 |-------------|---------|---------|
-| Java Development Kit (JDK) | 21 (8.2.0–8.8.0) / 25 (9.0.0+) | Runtime environment |
+| Java Development Kit (JDK) | 21 (8.2.0–8.8.x line) / 25 (9.0.0+) | Runtime environment |
 | Maven | 3.6+ | Build tool (alternative: Gradle 7+) |
 | Text Editor / IDE | Any | Code development |
 

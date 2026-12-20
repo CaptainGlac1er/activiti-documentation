@@ -217,7 +217,7 @@ The nightly interest posting process has a **timer start event** and **no user t
 **Why this pattern?**
 - `timeCycle` with a Quartz cron expression schedules the process — no external job runner needed
 - The loop over accounts is a **parallel multi-instance service task** over `${accountsDue}`
-- `activiti:failedJobRetryTimeCycle="R3/PT5M"` retries a failed posting job 3 times at 5-minute intervals before surfacing the error
+- the `activiti:failedJobRetryTimeCycle` extension element (`R3/PT5M`) runs three total posting attempts at 5-minute intervals (the initial attempt plus two retries) before surfacing the error
 - Reconciliation at the end makes the batch auditable and safe
 
 ### 8. Error Boundaries with Manual Fallback

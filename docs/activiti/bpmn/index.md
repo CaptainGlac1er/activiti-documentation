@@ -174,7 +174,7 @@ This guide provides a comprehensive overview of all BPMN 2.0 elements supported 
 
 | Feature | User Task | Service Task | Script Task | Gateway | Event |
 |---------|-----------|--------------|-------------|---------|-------|
-| Async Execution | ✅ | ✅ | ✅ | ❌ | ✅ (catch) |
+| Async Execution | ✅ | ✅ | ✅ | ✅ | ✅ (catch) |
 | Multi-Instance | ✅ | ✅ | ✅ | ❌ | ❌ |
 | Boundary Events | ✅ | ✅ | ✅ | ❌ | ❌ |
 | Execution Listeners | ✅ | ✅ | ✅ | ✅ | ✅ |
@@ -188,6 +188,7 @@ This guide provides a comprehensive overview of all BPMN 2.0 elements supported 
 - ✅ = supported, ❌ = not supported.
 - `activiti:skipExpression` is only valid on `serviceTask` and `userTask` elements.
 - `activiti:failedJobRetryTimeCycle` is documented for async service tasks (see [Async Execution](./reference/async-execution.md)); it applies to activities that run as async jobs.
+- Async gateways are supported — `activiti:async` applies to any flow node, gateways included — but use them deliberately: the gateway's evaluation is deferred to an async job.
 
 ---
 

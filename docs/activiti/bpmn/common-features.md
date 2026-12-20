@@ -265,7 +265,7 @@ public class MyDelegate implements JavaDelegate {
 | Multi-Instance | ✅ | ✅ | ✅ | ❌ | ❌ | ✅ |
 | Execution Listeners | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Task Listeners | (see [Task Listeners](./reference/task-listeners.md)) | ❌ | ❌ | ❌ | ❌ | ❌ |
-| Async Execution | ✅ | ✅ | ✅ | ❌ | ✅ (catch) | ✅ |
+| Async Execution | ✅ | ✅ | ✅ | ✅ | ✅ (catch) | ✅ |
 | Boundary Events | ✅ | ✅ | ✅ | ❌ | ❌ | ✅ |
 | Skip Expression | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ |
 | Field Injection | ❌ | ✅ | ❌ | ❌ | ❌ | ❌ |
@@ -276,6 +276,7 @@ public class MyDelegate implements JavaDelegate {
 - ✅ = supported, ❌ = not supported.
 - `activiti:skipExpression` is only valid on `serviceTask` and `userTask` elements.
 - `activiti:failedJobRetryTimeCycle` applies to activities that run as async jobs (see [Async Execution](./reference/async-execution.md)).
+- Async gateways are supported — `activiti:async` applies to any flow node, gateways included — but use them deliberately: the gateway's evaluation is deferred to an async job.
 
 ## Complete Example
 

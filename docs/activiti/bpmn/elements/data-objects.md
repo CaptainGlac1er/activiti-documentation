@@ -7,7 +7,7 @@ description: "Using BPMN Data Objects and Data Stores for metadata-rich data mod
 
 # Data Objects and Data Stores
 
-BPMN Data Objects and Data Stores provide a way to model data associated with a process at the diagram level, carrying metadata such as name, description, type, and collection status. They are distinct from process variables — data objects represent the **data model** of a process, while variables hold the **runtime values**.
+BPMN Data Objects and Data Stores provide a way to model data associated with a process at the diagram level, carrying metadata such as name, description, and type. They are distinct from process variables — data objects represent the **data model** of a process, while variables hold the **runtime values**.
 
 ## Data Object
 
@@ -24,7 +24,6 @@ A Data Object represents a piece of data relevant to the process. It carries met
 | `name` | Display name with localization support |
 | `description` | Human-readable description with localization |
 | `itemSubjectRef` | Reference to a data type definition |
-| `isCollection` | Whether the data object represents a collection |
 
 ### Valued Data Objects
 
@@ -144,14 +143,12 @@ public interface DataObject {
 | Metadata | Name, description, type, localization | Name and value only |
 | BPMN modeling | Visible in process diagram | Not modeled in BPMN |
 | API | `getDataObject()` (read-only); use `setVariable()`/`removeVariable()` to modify | `getVariable()`, `setVariable()` |
-| Collection flag | `isCollection` property | Not tracked |
 
 ```mermaid
 graph TD
     subgraph DataObject["Data Object (BPMN Model)"]
         DO1["Metadata: name, description, type"]
         DO2["Localization support"]
-        DO3["isCollection flag"]
         DO5["Read via getDataObject()"]
     end
     subgraph ProcessVar["Process Variable (Runtime)"]
@@ -169,16 +166,18 @@ graph TD
 ```xml
 <process id="orderProcess">
   <!-- Data objects document what data the process handles -->
-  <dataObject id="order" name="Order" isCollection="false">
+  <dataObject id="order" name="Order">
     <documentation>Customer order with line items</documentation>
   </dataObject>
-  <dataObject id="shipments" name="Shipments" isCollection="true">
+  <dataObject id="shipments" name="Shipments">
     <documentation>Related shipments for this order</documentation>
   </dataObject>
-  <dataObject id="payments" name="Payments" isCollection="true"/>
+  <dataObject id="payments" name="Payments"/>
   ...
 </process>
 ```
+
+> **Note:** Data objects carry **no collection flag**. `ValuedDataObjectXMLConverter` maps the `id`, `name`, and `itemSubjectRef` attributes and the `value` and `documentation` child elements — the data object model has no `isCollection` field, so the attribute is ignored if present. Express collection semantics through the underlying process variable instead (e.g. a `List` variable) — see [Variables and Variable Scope](../reference/variables.md).
 
 ### External System Reference
 

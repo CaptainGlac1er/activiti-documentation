@@ -111,7 +111,7 @@ The REST endpoints that matter are therefore the ones the policies **enforce**, 
 | Read process variables on `/rb/v1` | Requires `READ` on the key plus involvement, as for the instance itself |
 | Set or remove variables on `/rb/v1` | Requires `WRITE` on the key **and** being the initiator |
 | `GET /rb/v1/tasks` | Candidate-based: the caller's assigned/owned tasks plus unassigned tasks whose candidate users or groups include the caller — not policy-key-based |
-| `/rb/admin/v1/...` | **Unrestricted** by security policies — the admin runtime performs no policy filtering at all; only the role gate applies (the default `/admin/*` URL constraint is `ACTIVITI_ADMIN`, and the admin runtime methods additionally accept `APPLICATION_MANAGER`) |
+| `/rb/admin/v1/...` | **Unrestricted** by security policies — the admin runtime performs no policy filtering at all; only the deployment-configured role gate applies (the reference/example maps `/admin/*` to `ACTIVITI_ADMIN`, and the admin runtime methods additionally accept `APPLICATION_MANAGER`; the library has no default URL constraints) |
 | `GET /query/v1/process-instances`, `/query/v1/process-definitions`, variables | Restricted to the caller's allowed keys, matched against the entities' `serviceName`/`serviceFullName`; tasks restricted as above |
 | `GET /query/admin/v1/...` | Unrestricted |
 | `GET /audit/v1/events` | Events limited to those whose `serviceName` matches a policy the caller satisfies, and (unless the policy is a wildcard) whose `processDefinitionId` starts with one of the policy's keys; no matching policy means zero events |
@@ -119,7 +119,7 @@ The REST endpoints that matter are therefore the ones the policies **enforce**, 
 
 ## `ACTIVITI_USER` vs `ACTIVITI_ADMIN` visibility
 
-Roles come from the JWT claims exactly as described in [Identity and Security](./identity.md), and the default security constraints map `/v1/*` to `ACTIVITI_USER` and `/admin/*` to `ACTIVITI_ADMIN`. On top of that role gate:
+Roles come from the JWT claims exactly as described in [Identity and Security](./identity.md). The reference/example deployment maps `/v1/*` to `ACTIVITI_USER` and `/admin/*` to `ACTIVITI_ADMIN`; the library itself has no default URL constraints. On top of that deployment-configured role gate and the independent method-level runtime checks:
 
 | | `ACTIVITI_USER` | `ACTIVITI_ADMIN` |
 |---|-----------------|------------------|
@@ -144,7 +144,7 @@ The scenario's access split (as configured for the test environment): `hruser` h
 1. Starts `SimpleProcess` via `POST /rb/v1/process-instances` — allowed (WRITE).
 2. Gets the instance from `/rb/v1/process-instances` and the query service — allowed (involved + readable key).
 3. Gets its audit events from `/audit/v1/events` — allowed.
-4. Tries to start `ProcessWithVariables` — rejected with `404` "Unable to find process definition for the given id:'ProcessWithVariables'": the definition is hidden from the lookup.
+4. Tries to start `ProcessWithVariables` — rejected with `404` "Unable to find process definition for the given id or key:'ProcessWithVariables'": the definition is hidden from the lookup.
 5. Gets/queries `ProcessWithVariables` instances and events — all empty.
 6. Still lists and queries **tasks** — allowed, because task visibility is candidate-based, not policy-key-based.
 

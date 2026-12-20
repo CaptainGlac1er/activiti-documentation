@@ -276,7 +276,7 @@ public class InventoryReservationService implements Connector {
                   name="Update Warehouse System" 
                   implementation="warehouseUpdateService">
   <bpmn:incoming>flowToUpdateWarehouse</bpmn:incoming>
-  <bpmn:outgoing>flowToParallelJoin</bpmn:outgoing>
+  <bpmn:outgoing>flowToParallelJoinFromWarehouse</bpmn:outgoing>
 </bpmn:serviceTask>
 ```
 
@@ -341,7 +341,7 @@ public class WarehouseUpdateService implements Connector {
                   name="Notify Supplier" 
                   implementation="supplierNotificationService">
   <bpmn:incoming>flowToNotifySupplier</bpmn:incoming>
-  <bpmn:outgoing>flowToParallelJoin</bpmn:outgoing>
+  <bpmn:outgoing>flowToParallelJoinFromSupplier</bpmn:outgoing>
 </bpmn:serviceTask>
 ```
 
@@ -407,7 +407,6 @@ public class SupplierNotificationService implements Connector {
 
 ```xml
 <bpmn:parallelGateway id="inventoryParallelJoinGateway" name="">
-  <bpmn:incoming>flowToParallelJoin</bpmn:incoming>
   <bpmn:incoming>flowToParallelJoinFromWarehouse</bpmn:incoming>
   <bpmn:incoming>flowToParallelJoinFromSupplier</bpmn:incoming>
   <bpmn:outgoing>flowToInventoryCompleted</bpmn:outgoing>

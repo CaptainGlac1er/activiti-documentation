@@ -61,7 +61,7 @@ public class MonolithicWorkflowApp {
 public class ActivitiConfig {
     @Bean
     public ProcessEngineConfiguration processEngineConfiguration() {
-        ProcessEngineConfigurationImpl config = new ProcessEngineConfigurationImpl();
+        ProcessEngineConfigurationImpl config = new SpringProcessEngineConfiguration();
         config.setDataSource(dataSource());
         config.setDatabaseSchemaUpdate(ProcessEngineConfiguration.DB_SCHEMA_UPDATE_TRUE);
         return config;

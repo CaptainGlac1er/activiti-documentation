@@ -318,7 +318,7 @@ public class CreditScoreService implements Connector {
 ```xml
 <bpmn:exclusiveGateway id="manualReviewGateway" name="Approved?">
   <bpmn:incoming>flowToManualReviewGateway</bpmn:incoming>
-  <bpmn:outgoing>flowToPaymentCall</bpmn:outgoing>
+  <bpmn:outgoing>flowToPaymentFromManual</bpmn:outgoing>
   <bpmn:outgoing>flowToRejectedEnd</bpmn:outgoing>
 </bpmn:exclusiveGateway>
 ```
@@ -339,6 +339,7 @@ public class CreditScoreService implements Connector {
                    name="Payment Process" 
                    calledElement="paymentProcess">
   <bpmn:incoming>flowToPaymentCall</bpmn:incoming>
+  <bpmn:incoming>flowToPaymentFromManual</bpmn:incoming>
   <bpmn:outgoing>flowToInventoryCall</bpmn:outgoing>
 </bpmn:callActivity>
 ```
@@ -439,7 +440,7 @@ public class CreditScoreService implements Connector {
                   name="Generate Invoice" 
                   implementation="invoiceService">
   <bpmn:incoming>flowToGenerateInvoice</bpmn:incoming>
-  <bpmn:outgoing>flowToParallelJoin</bpmn:outgoing>
+  <bpmn:outgoing>flowToParallelJoinFromInvoice</bpmn:outgoing>
 </bpmn:serviceTask>
 ```
 
@@ -460,7 +461,7 @@ public class CreditScoreService implements Connector {
                   name="Send Order Confirmation Email" 
                   implementation="emailService">
   <bpmn:incoming>flowToSendConfirmation</bpmn:incoming>
-  <bpmn:outgoing>flowToParallelJoin</bpmn:outgoing>
+  <bpmn:outgoing>flowToParallelJoinFromEmail</bpmn:outgoing>
 </bpmn:serviceTask>
 ```
 

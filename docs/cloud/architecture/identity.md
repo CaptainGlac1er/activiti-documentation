@@ -69,7 +69,7 @@ sequenceDiagram
 
 ## Authorization
 
-URL-level authorization is configured with the `authorizations.security-constraints` properties (parsed by `AuthorizationConfigurer`), using a schema similar to Keycloak security constraints:
+URL-level authorization is configured with the `authorizations.security-constraints` properties (parsed by `AuthorizationConfigurer`), using a schema similar to Keycloak security constraints. The library has no default URL constraints; the reference/example deployment uses the following mappings:
 
 ```properties
 authorizations.security-constraints[0].authRoles[0]=ACTIVITI_USER
@@ -82,7 +82,7 @@ Each constraint lists `authRoles` and/or `authPermissions` and one or more `secu
 
 Other always-on security behaviors from the common auto-configuration:
 
-- Actuator endpoints under `/actuator/**` require authentication, except `/actuator/health/**` and `/actuator/info/**`.
+- Actuator endpoints under `/actuator/**` require authentication, except `/actuator/health/**` — `/actuator/info` is not excluded and requires a token.
 - CORS is enabled with `cors.allowedOrigins` (default `*`) and the methods `GET, HEAD, OPTION, POST, PUT, DELETE`.
 - Service-to-service Feign calls relay the caller's token via a `TokenRelayRequestInterceptor` registered as a `RequestInterceptor` bean, so the original user identity flows through the platform. Machine-to-machine calls (for example the Keycloak admin client) use client-credentials grants with `activiti.keycloak.client-id` / `client-secret`.
 

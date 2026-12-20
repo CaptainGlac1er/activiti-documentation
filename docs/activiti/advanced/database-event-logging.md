@@ -12,7 +12,8 @@ Database event logging provides a persistent, sequential record of every operati
 ## Enabling Database Event Logging
 
 ```java
-ProcessEngineConfiguration config = new ProcessEngineConfigurationImpl();
+ProcessEngineConfigurationImpl config = (ProcessEngineConfigurationImpl) ProcessEngineConfiguration
+    .createStandaloneInMemProcessEngineConfiguration();
 config.setEnableDatabaseEventLogging(true);
 ```
 

@@ -619,7 +619,7 @@ public class VariableManager {
 <!-- Script Task with Expression -->
 <scriptTask id="calculateScript" 
             name="Calculate with Script" 
-            activiti:scriptFormat="javascript">
+            scriptFormat="javascript">
   <script>${math:add(order.total, tax.amount)}</script>
 </scriptTask>
 ```

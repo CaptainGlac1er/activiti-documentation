@@ -150,7 +150,8 @@ flowchart LR
 ### Programmatically via Configuration
 
 ```java
-ProcessEngineConfigurationImpl config = new ProcessEngineConfigurationImpl();
+ProcessEngineConfigurationImpl config = (ProcessEngineConfigurationImpl) ProcessEngineConfiguration
+    .createStandaloneInMemProcessEngineConfiguration();
 
 // Enable the event dispatcher
 config.setEnableEventDispatcher(true);
@@ -166,9 +167,11 @@ config.setEventListeners(listeners);
 ### At Runtime via Event Dispatcher
 
 ```java
-// Get the event dispatcher from the process engine
-ActivitiEventDispatcher dispatcher = processEngine.getProcessEngineConfiguration()
-    .getEventDispatcher();
+// Get the event dispatcher from the process engine — getProcessEngineConfiguration()
+// returns the base type, so cast to Impl, which has getEventDispatcher()
+ProcessEngineConfigurationImpl config = (ProcessEngineConfigurationImpl) processEngine
+    .getProcessEngineConfiguration();
+ActivitiEventDispatcher dispatcher = config.getEventDispatcher();
 
 // Register for all events
 dispatcher.addEventListener(new AllEventListener());
@@ -325,9 +328,10 @@ public class AuditEventListener implements ActivitiEventListener {
 ## Dispatching Custom Events
 
 ```java
-// Get the event dispatcher
-ActivitiEventDispatcher dispatcher = processEngine.getProcessEngineConfiguration()
-    .getEventDispatcher();
+// Get the event dispatcher — cast to Impl, which has getEventDispatcher()
+ProcessEngineConfigurationImpl config = (ProcessEngineConfigurationImpl) processEngine
+    .getProcessEngineConfiguration();
+ActivitiEventDispatcher dispatcher = config.getEventDispatcher();
 
 // Create and dispatch a custom event
 ActivitiEventImpl customEvent = new ActivitiEventImpl(

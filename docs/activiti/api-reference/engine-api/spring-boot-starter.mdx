@@ -337,6 +337,14 @@ Process extension JSON files are discovered by the `ProcessExtensionResourceFind
 
 `spring.activiti.process-definition-location-suffixes` (the BPMN suffix list) is **not** used for extension scanning.
 
+### Environment Variable EL Resolver
+
+`ELResolverAutoConfiguration` registers an `EnvironmentVariableELResolver` bean that resolves environment variables in EL expressions:
+
+| Property | Default | Description |
+|----------|---------|-------------|
+| `spring.activiti.env-var-el-resolver.enabled` | `true` (`matchIfMissing = true`) | Set to `false` to disable the resolver |
+
 ---
 
 ## Async Executor Properties

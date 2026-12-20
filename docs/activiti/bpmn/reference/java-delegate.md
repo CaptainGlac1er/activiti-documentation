@@ -871,7 +871,8 @@ Field injection with `delegateExpression` can cause security concerns (arbitrary
 | `DISABLED` | **Recommended** — safest mode. Disables field injection when using `delegateExpression`; no field injection will happen. |
 
 ```java
-ProcessEngineConfiguration config = ...;
+ProcessEngineConfigurationImpl config = (ProcessEngineConfigurationImpl) ProcessEngineConfiguration
+    .createStandaloneInMemProcessEngineConfiguration();
 config.setDelegateExpressionFieldInjectionMode(
     DelegateExpressionFieldInjectionMode.DISABLED);  // recommended, safest
 // or DelegateExpressionFieldInjectionMode.MIXED

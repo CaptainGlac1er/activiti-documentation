@@ -55,7 +55,7 @@ flowchart LR
 
 - All endpoints are relative to the service root. The standard API is under **`/v1/`** and the administration API under **`/admin/v1/`** (if you set `server.servlet.context-path`, it is prepended).
 - Responses come in two shapes depending on `Accept`: `application/json` (the default) returns the Alfresco-style envelope — a single entity wrapped in `{"entry": ...}`, and collections as `{"list": {"entries": [...], "pagination": {...}}}` (see the [response examples below](#request-and-response-examples)); `application/hal+json` returns HATEOAS responses with `_links`.
-- Requests require an OAuth2 bearer token (JWT). By default the runtime bundle authorizes `/v1/*` for the `ACTIVITI_USER` role and `/admin/*` for the `ACTIVITI_ADMIN` role through `authorizations.security-constraints` (see [Configuration](#security)). The JWT carries the user id, groups, and roles the engine uses for visibility filtering.
+- Authentication and URL authorization are deployment-dependent. The library itself ships **no** default URL constraints — `AuthorizationProperties` defaults to an empty constraint list and the common security chain lets unmatched requests through — so a custom bundle built only from the starter has no default URL authorization. The reference/example deployment requires an OAuth2 bearer token (JWT) and configures `/v1/*` for the `ACTIVITI_USER` role and `/admin/*` for the `ACTIVITI_ADMIN` role through `authorizations.security-constraints` (see [Configuration](#security)). Method-level runtime authorization still applies independently. The JWT carries the user id, groups, and roles the engine uses for visibility filtering.
 
 ### Standard vs admin endpoints
 
@@ -63,7 +63,7 @@ Each resource has two families of endpoints. They differ in two verified ways:
 
 | | Standard (`/v1/...`) | Admin (`/admin/v1/...`) |
 |---|---|---|
-| Authorization | `ACTIVITI_USER` role (default pattern `/v1/*`) | `ACTIVITI_ADMIN` role (default pattern `/admin/*`) |
+| Authorization | `ACTIVITI_USER` via method security; the reference/example also maps `/v1/*` to that role (the library ships no URL constraints) | `ACTIVITI_ADMIN` or `APPLICATION_MANAGER` via method security; the reference/example maps `/admin/*` to `ACTIVITI_ADMIN` |
 | Engine API used | `ProcessRuntime`, `TaskRuntime`, ... (user-scoped) | `ProcessAdminRuntime`, `TaskAdminRuntime`, ... (annotated `@PreAuthorize("hasAnyRole('ACTIVITI_ADMIN','APPLICATION_MANAGER')")` in the engine) |
 | Data visibility | Filtered by the engine's security policies for the authenticated user and groups: a user sees the definitions, instances, and tasks they can access (initiator, candidate users/groups, security policies) | Unfiltered: every definition, instance, task, and variable in this runtime bundle's database |
 | Extra operations | — | `destroy` a running instance, remove process variables, bulk-assign tasks, replay a service task, `latestVersion` definition filtering |
@@ -392,7 +392,7 @@ The tables below list the properties a runtime bundle deployment is typically co
 | Property | Default | Meaning |
 |----------|---------|---------|
 | `spring.application.name` | — (required) | Service name. Used as the consumer group for `integrationResult`/`integrationError` and for per-service scoping. |
-| `activiti.cloud.application.name` | *(empty)* | Application name. Scopes the `commandConsumer`, `commandResults`, and `messageEvents` destinations and appears in every event payload (`appName`). |
+| `activiti.cloud.application.name` | *(empty)* | Application name. Scopes the `commandConsumer`, `commandResults`, `messageEvents`, and `asyncExecutorJobs` destinations and appears in every event payload (`appName`). |
 | `activiti.cloud.service.type` | *(empty)* | Service type reported in payloads and events (the platform sets `runtime-bundle`). |
 | `activiti.cloud.service.version` | *(empty)* | Service version reported in payloads and events. |
 
@@ -431,12 +431,13 @@ Engine behavior is configured with the standard `spring.activiti` properties of 
 
 | Property | Default | Meaning |
 |----------|---------|---------|
-| `spring.activiti.check-process-definitions` | `true` | Validate BPMN at deployment (with the default `never-fail` deployment mode, invalid models are logged and skipped rather than failing startup). |
+| `spring.activiti.check-process-definitions` | `true` | Gates discovery of standard BPMN process-definition and process-extension resources for auto-deployment. `false` disables those finders, but not independent application-ZIP auto-deployment. Validation itself happens in the deployment strategies (with the default `never-fail` mode, invalid models are logged and skipped rather than failing startup) and in `RepositoryService.deploy()`. |
 | `spring.activiti.deployment-mode` | `never-fail` (starter default; the bare engine default is `default`) | Auto-deployment strategy for the `processes/` resources (`default`, `never-fail`, `single-resource`, `resource-parent-folder`, `fail-on-no-process`, `none`). |
 | `spring.activiti.process-definition-location-prefix` | `classpath*:**/processes/` | Where BPMN models are looked up. |
 | `spring.activiti.process-definition-location-suffixes` | `**.bpmn20.xml`, `**.bpmn` | File suffixes accepted as process definitions. |
 | `spring.activiti.deployment-name` | `SpringAutoDeployment` | Deployment name used for auto-deployments. |
-| `spring.activiti.use-strong-uuids` | `true` | Use `SecureRandom`-based UUIDs. |
+| `spring.activiti.use-strong-uuids` | `true` | Use time-based (type 1) UUIDs derived from the machine's network address (`StrongUuidGenerator`: `Generators.timeBasedGenerator(EthernetAddress.fromInterface())`). |
+| `spring.activiti.process-definition-cache-name` / `spring.activiti.process-definition-cache-limit` | *(unset)* in the engine; the starter sets the cache name to `processDefinitions` and the limit defaults to `1000` | The starter's `metadata.properties` names the process-definition cache `processDefinitions` and configures a Caffeine cache for it (`maximumSize=${spring.activiti.process-definition-cache-limit:1000}`, `expireAfterAccess=10m`) — cloud context on top of the engine properties' unset defaults. |
 | `spring.activiti.copy-variables-to-local-for-tasks` | `true` | Copy process variables into task local scope at task creation. |
 | `spring.activiti.serialize-pojos-in-variables-to-json` | `true` | Serialize POJO variables to JSON. |
 | `spring.activiti.history-level` | `NONE` | Engine history level. |
@@ -555,7 +556,7 @@ sequenceDiagram
 ## Troubleshooting and notes
 
 - **Service starts but no processes appear.** Confirm the BPMN files are under a `processes/` directory on the classpath (the default prefix is `classpath*:**/processes/`) and that they match one of the default suffixes (`**.bpmn20.xml`, `**.bpmn`). With the default `never-fail` deployment mode an invalid model is skipped at startup with an error log ("wasn't included in the deployment since it is invalid") — so a partially working service usually means the model was packaged but failed validation; check the startup log for that message.
-- **`403` on `/v1/...` calls.** The caller's token lacks the role mapped to the `/v1/*` pattern (default `ACTIVITI_USER`), or the engine's security policies (`activiti.security.policies`) hide the resource from the user. The `403` on a definition you can see elsewhere almost always means the user is not an authorized starter/viewer for that key — fix the policy or use an admin token on `/admin/v1`.
+- **`403` on `/v1/...` calls.** The caller's token lacks the `ACTIVITI_USER` role required by method security or the reference/example `/v1/*` URL constraint, or the engine's security policies (`activiti.security.policies`) hide the resource from the user. The `403` on a definition you can see elsewhere almost always means the user is not an authorized starter/viewer for that key — fix the policy or use an admin token on `/admin/v1`.
 - **`403` on `/admin/v1/...`.** The token must carry `ACTIVITI_ADMIN` (or `APPLICATION_MANAGER`, which the engine admin runtimes accept).
 - **Instance stuck at a service task.** The runtime bundle published the `IntegrationRequest` but the connector has not answered. Verify a connector service is running and subscribed to the destination matching the service task `implementation` (by default the implementation string itself), and check the broker for messages on `integrationResult`/`integrationError` with the runtime bundle's application group. `INTEGRATION_REQUESTED` / `INTEGRATION_ERROR_RECEIVED` events in the audit service tell you whether the request left the runtime bundle and whether an error came back. To retry a stuck task, call `POST /admin/v1/executions/{executionId}/replay/service-task`.
 - **Broker connectivity at startup.** The runtime bundle binds its producer and consumer channels at startup; with the Rabbit binder and the default `missing-durable-queues-fatal=true`, a missing broker fails the application. Set `ACT_RABBITMQ_HOST` (or `spring.rabbitmq.host`) correctly, or switch `activiti.cloud.messaging.broker` to `kafka` when running against Kafka.

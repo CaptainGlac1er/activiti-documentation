@@ -34,9 +34,13 @@ were applied:
    via its own flow (`flowToIntakeGatewayFromEscalation`); the gateway
    therefore declares two incoming flows. The committee approval task
    declares both incoming flows (direct from `creditGateway` and via
-   `seniorReviewGateway`). The regulatory parallel split declares both
-   incoming flows (from the collateral call activity and the no-collateral
-   path).
+   `seniorReviewGateway`). The regulatory split declares both incoming
+   flows (from the collateral call activity and the no-collateral path);
+   because exactly one of the two can ever fire, the split is an
+   **inclusive gateway** — a parallel gateway would wait forever for a
+   second token. Its two unconditional outgoing flows still fork, and the
+   parallel `regulatoryJoinGateway` rejoins them (both branches always
+   produce a token).
 2. **loanApprovalProcess (sub-process scoping)** - The non-cancelling
    compliance-flag boundary is attached to `creditAnalysisTask` *inside*
    `creditAssessmentSubProcess`, so its handler (`complianceReviewTask`) and
@@ -253,12 +257,12 @@ were applied:
       <bpmn:outgoing>flowToRegulatorySplit</bpmn:outgoing>
     </bpmn:callActivity>
 
-    <bpmn:parallelGateway id="regulatorySplitGateway" name="">
+    <bpmn:inclusiveGateway id="regulatorySplitGateway" name="">
       <bpmn:incoming>flowToRegulatorySplit</bpmn:incoming>
       <bpmn:incoming>flowToRegulatorySplitNoCollateral</bpmn:incoming>
       <bpmn:outgoing>flowToRegulatoryHold</bpmn:outgoing>
       <bpmn:outgoing>flowToPrepareDisbursement</bpmn:outgoing>
-    </bpmn:parallelGateway>
+    </bpmn:inclusiveGateway>
 
     <bpmn:intermediateCatchEvent id="regulatoryHoldEvent"
                                  name="Awaiting Regulatory Clearance">
@@ -669,6 +673,8 @@ were applied:
 </bpmn:definitions>
 ```
 
+> **Note:** `postDisbursementGateway` is an inclusive fork with no default flow. Callers must set the three boolean variables (`issueStatement`, `notifyTreasury`, `updateCreditBureau`) when starting `loanDisbursementProcess` — the `disbursementCallActivity` sidecar sets all three to `true`. If none of the three conditions evaluates to `true`, no outgoing flow can be selected and the engine throws `ActivitiException("No outgoing sequence flow ... could be selected")`.
+
 ## batchInterestPostingProcess.bpmn
 
 ```xml
@@ -711,10 +717,12 @@ were applied:
     <bpmn:serviceTask id="postInterestTask"
                       name="Post Interest"
                       implementation="interestPostingService"
-                      activiti:async="true"
-                      activiti:failedJobRetryTimeCycle="R3/PT5M">
+                      activiti:async="true">
       <bpmn:incoming>flowToPostInterest</bpmn:incoming>
       <bpmn:outgoing>flowToReconcileBatch</bpmn:outgoing>
+      <bpmn:extensionElements>
+        <activiti:failedJobRetryTimeCycle>R3/PT5M</activiti:failedJobRetryTimeCycle>
+      </bpmn:extensionElements>
       <bpmn:multiInstanceLoopCharacteristics isSequential="false"
                                              activiti:collection="${accountsDue}"
                                              activiti:elementVariable="account">

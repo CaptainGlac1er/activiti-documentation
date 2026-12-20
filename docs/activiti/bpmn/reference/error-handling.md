@@ -255,7 +255,7 @@ Map Java exceptions to BPMN errors:
     </activiti:mapException>
     
     <activiti:mapException errorCode="DB002">
-      javax.persistence.PersistenceException
+      jakarta.persistence.PersistenceException
     </activiti:mapException>
   </extensionElements>
   

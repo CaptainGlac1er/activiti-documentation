@@ -19,7 +19,7 @@ Three things make up an application version:
 | Piece | Where it comes from |
 |---|---|
 | **Name** | `activiti.cloud.application.name` on the runtime bundle (empty by default; `default-app` in the example bundle). This value travels as `appName` on every event payload and is the `name` of each application row in the [query service](../services/query.md). |
-| **Deployment** | The engine deployment the bundle's packaged processes are auto-deployed into at startup — by default a single deployment named `SpringAutoDeployment`, built with duplicate filtering by every one of the engine's auto-deployment strategies. |
+| **Deployment** | The engine deployment the bundle's packaged processes are auto-deployed into at startup — by default a single deployment named `SpringAutoDeployment`, built with duplicate filtering by every deployment-creating auto-deployment strategy (the `none` strategy deploys nothing and performs no filtering). |
 | **Version** | The *deployment* version of that deployment. Without versioning it stays `1`; with an enforced application version it equals that version (below). |
 
 The *service* identity (`spring.application.name`) is a different axis — it names the service deployment (consumer groups, connector-result destinations). See the [identity model](../extension/multiple-bundles.md#identity-model) for how the two names interact across multiple bundles.
@@ -34,7 +34,7 @@ The application-versioning behavior is wired by the engine's Spring Boot configu
 | `project.manifest.file.path` | `classpath:/default-app.json` | Project manifest resource (`ProjectManifest` JSON). When present, its `version` is stamped onto the deployment as `projectReleaseVersion`, and each newly deployed process definition is given the deployment version as both its `version` and `appVersion`. |
 | `activiti.deploy.after-rollback` | `false` | Marks this startup as a post-rollback: enables the engine's rollback deletion (below) and makes the startup announce `APPLICATION_ROLLBACK` instead of `APPLICATION_DEPLOYED`. |
 | `spring.activiti.deployment-name` | `SpringAutoDeployment` | Name of the auto-deployment. Note: the application event producer queries deployments by the *literal* name `SpringAutoDeployment` — renaming the auto-deployment silences the application events. |
-| `spring.activiti.deployment-mode` | `never-fail` — set by the bundle starter's `metadata.properties`; the engine's own default is `default` | Auto-deployment strategy for the packaged `processes/` resources. All strategies enable duplicate filtering, which is the code path the versioning and rollback logic runs on. |
+| `spring.activiti.deployment-mode` | `never-fail` — set by the bundle starter's `metadata.properties`; the engine's own default is `default` | Auto-deployment strategy for the packaged `processes/` resources. All deployment-creating strategies enable duplicate filtering, which is the code path the versioning and rollback logic runs on (the `none` strategy deploys nothing and filters nothing). |
 
 The example bundle sets `spring.application.name=rb`, `activiti.cloud.application.name=default-app`, and `project.manifest.file.path=classpath:/default-project.json` (a manifest with `"version": "1"`), so a default deployment yields one application named `default-app`.
 
@@ -42,7 +42,7 @@ The example bundle sets `spring.application.name=rb`, `activiti.cloud.applicatio
 
 All of this happens at bundle startup, inside the engine:
 
-1. The auto-deployment strategy builds one deployment named `SpringAutoDeployment` from the packaged `processes/` resources, with **duplicate filtering enabled** (`enableDuplicateFiltering()` — every engine auto-deployment strategy does this).
+1. The auto-deployment strategy builds one deployment named `SpringAutoDeployment` from the packaged `processes/` resources, with **duplicate filtering enabled** (`enableDuplicateFiltering()` — every deployment-creating strategy does this; `none` deploys nothing).
 2. If `application.version` is greater than `0`, the strategy calls `DeploymentBuilder.setEnforcedAppVersion(n)`; if a manifest is present it also calls `setProjectManifest(...)`.
 3. The engine's `DeployCmd` compares the new deployment against the latest existing deployment with the same name:
    - With an enforced version set, the comparison is **by version**: the deployments differ only when the enforced version differs from the latest deployment's version. When they are equal, the existing deployment is returned as-is — the engine logs *"An existing deployment of version N matching the current one was found, no need to deploy again."* and deploys nothing.

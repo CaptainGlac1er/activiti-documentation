@@ -73,6 +73,8 @@ public interface TaskRuntime {
     
     // Task Operations
     Task create(CreateTaskPayload payload);
+    // Next available task for the authenticated user (Added in 9.1.0)
+    Task nextTask(TaskIdentificationStrategy taskIdentificationStrategy);
     Task claim(ClaimTaskPayload payload);
     Task release(ReleaseTaskPayload payload);
     Task complete(CompleteTaskPayload payload);

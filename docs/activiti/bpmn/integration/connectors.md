@@ -9,34 +9,40 @@ description: Complete guide to connectors in Activiti for external system integr
 
 **Important:** The Connector API (`org.activiti.api.process.runtime.connector.Connector` and `org.activiti.api.process.model.IntegrationContext`) belongs to the **Activiti 7/8 API layer** (`activiti-api` module), NOT the core engine (`activiti-engine` module). The core engine's `ServiceTaskParseHandler` does **not** handle connectors — it handles service tasks via `activiti:class`, `activiti:delegateExpression`, `activiti:expression`, `activiti:type` (mail, mule, camel, shell), and `operationRef` (webservice).
 
-Connectors in the Activiti 7/8 API layer provide a **declarative way to integrate with external systems** from your BPMN processes. They enable you to call APIs, send emails, process data, and perform external operations using **JSON definitions** instead of writing custom Java code.
+Connectors in the Activiti 7/8 API layer provide a **declarative way to integrate with external systems** from your BPMN processes. They enable you to call APIs, send emails, process data, and perform external operations. In core Activiti, a connector is a **Java `Connector` bean**: the service task's `implementation` attribute must name the Spring bean **exactly** (see [Creating Custom Connectors](#creating-custom-connectors)). JSON definitions describe connectors and drive the definition service and validation — they do not create beans.
 
 ## Overview
+
+Reference a connector from a service task by naming its Spring bean in the `implementation` attribute:
 
 ```xml
 <serviceTask id="processImage"
              name="Process Image"
-             implementation="Process Image Connector.processImageActionName"/>
+             implementation="processImageConnector"/>
 ```
 
+The engine resolves `implementation` with `applicationContext.getBean(implementation, Connector.class)` (`DefaultServiceTaskBehavior`) — the bean name must match **exactly** (case-sensitive).
+
+> **Note:** The `"Connector Name.Action Name"` convention (e.g. `implementation="Process Image Connector.processImageActionName"`, referencing `name` fields from JSON definitions) is the **Activiti Cloud** runtime-bundle mechanism, not core resolution — see [Cloud Connectors Overview](../../../cloud/connectors/overview.md).
+
 **Key Benefits:**
-- **No Java Code Required** - Configure integrations declaratively
+- **Declarative BPMN** - Reference integrations from service tasks via `implementation`
 - **Reusable** - Define once, use across multiple processes
 - **Type-Safe** - Input/output validation via JSON schema
 - **Testable** - Easy to mock and test
-- **Simple Syntax** - Just reference connector in `implementation` attribute
+- **Simple Syntax** - Just reference the connector bean in the `implementation` attribute
 
 ## What Are Connectors?
 
-Connectors are **JSON-defined integration components** that bridge your BPMN processes with external systems. Each connector defines one or more **actions** that can be invoked from service tasks using a simple `implementation` attribute.
+Connectors are **integration components** that bridge your BPMN processes with external systems. In core Activiti, each connector is a Java bean registered under the name used in the service task's `implementation` attribute; a JSON definition can describe its **actions**, inputs, and outputs, and `ConnectorDefinitionService` loads and validates those definitions from `classpath:/connectors/`.
 
 ### Connector Architecture
 
 ```mermaid
 flowchart TD
-    A["BPMN Process\nService Task\nimplementation=Connector.Action"] --> B["Connector Definition\nJSON"]
-    B --> C["Connector Implementation\nJava Bean"]
+    A["BPMN Process\nService Task\nimplementation = bean name"] --> C["Connector Implementation\nJava Bean"]
     C --> D["External System\nAPI, DB, etc"]
+    B["Connector Definition\nJSON (definitions + validation)"] -.-> C
 ```
 
 ## Connector Definition Structure
@@ -67,7 +73,7 @@ Connectors are defined in **JSON files** placed in `classpath:/connectors/`:
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `id` | String | | Unique identifier (used internally) |
-| `name` | String | | **Used in BPMN** - Reference as `"name.action-name"` |
+| `name` | String | | Human-readable connector name. Activiti Cloud references actions from BPMN as `"name.action-name"`; core Activiti resolves the Spring bean named by `implementation`, not this field |
 | `actions` | Object | | Map of action definitions |
 
 ### Optional Fields
@@ -120,6 +126,8 @@ Supported variable types:
 - `list` - Arrays/collections
 
 ## Complete Examples
+
+> **Note:** The `implementation` values in these examples use the `"Connector Name.Action Name"` convention of **Activiti Cloud** runtime bundles. In core Activiti, `implementation` must be the exact Spring bean name of a registered `Connector` bean (see [Using Connectors in BPMN](#using-connectors-in-bpmn)). The JSON definitions themselves are core-relevant: `ConnectorDefinitionService` loads and validates them.
 
 ### Example 1: Image Processing Connector
 
@@ -336,18 +344,17 @@ Supported variable types:
 
 ### Basic Usage
 
-Reference a connector action in the `implementation` attribute:
+Reference the connector in the `implementation` attribute. **In core Activiti, the value is the exact Spring bean name** of a registered `Connector` bean (case-sensitive):
 
 ```xml
 <serviceTask id="task1"
              name="Task Name"
-             implementation="Connector Name.Action Name"/>
+             implementation="myConnector"/>
 ```
 
-**Format:** `"Connector Name.Action Name"`
+The engine resolves it with `applicationContext.getBean(implementation, Connector.class)` (`DefaultServiceTaskBehavior`); if no bean carries that exact name, resolution fails with Spring's `NoSuchBeanDefinitionException`.
 
-- **Connector Name**: The `name` field from the JSON definition
-- **Action Name**: The `name` field from the action definition
+> **Note:** `"Connector Name.Action Name"` — the `name` fields from a JSON definition — is the **Activiti Cloud** runtime-bundle convention: the runtime bundle sets the connector type from `implementation` and routes the call to a connector application via `MQServiceTaskBehavior` and connector destination mapping. It is not how core resolves connectors — see [Cloud Connectors Overview](../../../cloud/connectors/overview.md).
 
 ### With Process Variables
 
@@ -355,7 +362,7 @@ Process variables are **not** automatically mapped to connector inputs by name:
 
 ```xml
 <serviceTask id="processImage"
-             implementation="Process Image Connector.processImageActionName"/>
+             implementation="processImageConnector"/>
 ```
 
 At runtime, `ExtensionsVariablesMappingProvider.calculateInputVariables` decides what the connector receives: **without a process-extensions mapping for the activity, the connector receives its constants only** — no process variables. With an explicit `inputs` mapping, only the mapped variables (plus constants) are passed; with `mappingType: MAP_ALL_INPUTS` for the activity, **all** process variables (plus constants) are passed. See [Process Extensions](../reference/process-extensions.md) for the mapping syntax.
@@ -528,7 +535,7 @@ Some connectors support expressions in variable mapping:
 
 ```xml
 <serviceTask id="serviceTask"
-             implementation="Variable Mapping Expression Connector.variableMappingExpressionActionName"/>
+             implementation="variableMappingExpressionConnector"/>
 ```
 
 ## Testing Connectors
@@ -678,7 +685,7 @@ public IntegrationContext apply(IntegrationContext context) {
 
 ```xml
 <serviceTask id="longRunningTask"
-             implementation="Heavy Processing Connector.process"
+             implementation="heavyProcessingConnector"
              activiti:async="true"/>
 ```
 
@@ -689,14 +696,14 @@ public IntegrationContext apply(IntegrationContext context) {
 **Problem:** Connector not found
 
 ```xml
-<!-- BAD: Name doesn't match JSON -->
-<serviceTask implementation="Wrong Name.Action"/>
+<!-- BAD: No bean registered under this name -->
+<serviceTask implementation="wrongConnector"/>
 
-<!-- GOOD: Exact match -->
-<serviceTask implementation="Process Image Connector.processImageActionName"/>
+<!-- GOOD: Exact bean name match -->
+<serviceTask implementation="processImageConnector"/>
 ```
 
-**Solution:** Ensure `implementation` matches `"name.action-name"` from JSON exactly.
+**Solution:** Ensure `implementation` matches a registered Spring bean name **exactly** (case-sensitive). The JSON `name` field does not resolve connectors in core.
 
 ### 2. Missing Variables
 
@@ -737,41 +744,33 @@ If process variable `count` is a String, the connector may fail.
 
 ### 4. Connector Not Loaded
 
-**Problem:** `Connector with name 'X' not found`
+**Problem:** No `Connector` bean is registered under the `implementation` name
 
 **Solutions:**
-- Verify JSON file is in `classpath:/connectors/`
-- Check `activiti.connectors.dir` configuration
-- Ensure connector Java bean is registered
+- Ensure the connector Java bean is registered and its name matches `implementation` exactly
 - Restart application after adding new connector
+
+JSON definition loading is a separate failure mode; verify the file is in `classpath:/connectors/` and check `activiti.connectors.dir` when troubleshooting definitions.
 
 ## Troubleshooting
 
 ### Connector Not Found
 
-**Error:** `Connector with name 'Process Image Connector' not found`
+**Error:** No Spring bean found for the `implementation` value (`NoSuchBeanDefinitionException`)
 
 **Causes:**
-1. JSON file not in correct directory
-2. Connector name doesn't match
-3. Connector definition service not loaded
+1. No `Connector` bean registered under that name
+2. Bean name differs from `implementation` (case-sensitive)
 
 **Solutions:**
-- Check `classpath:/connectors/` directory
-- Verify JSON `name` field matches implementation reference
-- Ensure `ConnectorDefinitionService` bean is configured
+- Register a `Connector` bean whose name equals the `implementation` value exactly
+- Check the bean name and registration
 
-### Action Not Found
+JSON definition loading is separate; a missing JSON definition does not cause this `NoSuchBeanDefinitionException`.
 
-**Error:** `Action 'processImageActionName' not found`
+### Cloud action routing
 
-**Causes:**
-1. Action name doesn't match JSON
-2. Typo in implementation attribute
-
-**Solutions:**
-- Verify action `name` in JSON definition
-- Check implementation string: `"Connector Name.Action Name"`
+Core Activiti invokes the resolved `Connector` bean directly and does not resolve JSON action names. The `"Connector Name.Action Name"` convention belongs to Activiti Cloud's runtime-bundle routing; see [Cloud Connectors Overview](../../../cloud/connectors/overview.md) for Cloud-specific action troubleshooting.
 
 ### Variable Mapping Issues
 
@@ -798,5 +797,6 @@ If process variable `count` is a String, the connector may fail.
 - [Integration Patterns](../integration/index.md) - Other integration approaches
 - [Variables](../reference/variables.md) - Variable mapping and scope
 - [Async Execution](../reference/async-execution.md) - Background processing
+- [Cloud Connectors Overview](../../../cloud/connectors/overview.md) - The `"name.action"` connector convention in Activiti Cloud
 
 ---

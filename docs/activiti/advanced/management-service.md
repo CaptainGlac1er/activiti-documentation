@@ -345,7 +345,8 @@ public class CustomFailedJobCommandFactory implements FailedJobCommandFactory {
 ```
 
 ```java
-ProcessEngineConfiguration config = new ProcessEngineConfigurationImpl();
+ProcessEngineConfigurationImpl config = (ProcessEngineConfigurationImpl) ProcessEngineConfiguration
+    .createStandaloneInMemProcessEngineConfiguration();
 config.setFailedJobCommandFactory(new CustomFailedJobCommandFactory());
 ```
 

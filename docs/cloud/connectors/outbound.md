@@ -84,7 +84,7 @@ The definition is the JSON contract documented in [Connector definition anatomy]
 | `name` | `String` | Connector name; first half of the service task `implementation`. Must be non-empty, contain no `.`, be unique across definitions |
 | `description` | `String` | Free text |
 | `actions` | `Map<String, ActionDefinition>` | Actions; each has `id`, `name` (second half of `implementation`), `description`, `inputs`, `outputs` |
-| `actions.*.inputs/outputs` | `List<VariableDefinition>` | Each variable: `id`, `name`, `description`, `type`, `required`, `display`, `displayName`, `analytics` |
+| `actions.*.inputs/outputs` | `List<VariableDefinition>` | Each variable: `id`, `name`, `description`, `type`, `required`, `display`, `displayName`, `analytics`, `ephemeral`, `category` |
 
 ### Registration
 

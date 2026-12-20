@@ -8,7 +8,7 @@ description: "How to monitor a deployed Activiti Cloud platform: what the servic
 
 # Monitoring & Observability
 
-Every Activiti Cloud service is a Spring Boot application, and the service starters ship **Spring Boot Actuator** through the shared `activiti-cloud-services-monitoring` module. Out of the box each service exposes two web endpoints — `/actuator/health` and `/actuator/info` — with the health details restricted to the `ACTIVITI_ADMIN` role, and (apart from those two) anything under `/actuator/**` requires an authenticated JWT. Tracing (Micrometer → Brave → Zipkin) is disabled by default and its export bridge is present only in the example applications.
+Every Activiti Cloud service is a Spring Boot application, and the service starters ship **Spring Boot Actuator** through the shared `activiti-cloud-services-monitoring` module. Out of the box each service exposes two web endpoints — `/actuator/health` and `/actuator/info` — with the health details restricted to the `ACTIVITI_ADMIN` role; of the two, only `/actuator/health/**` is publicly excluded, so `/actuator/info` — like anything else under `/actuator/**` — requires an authenticated JWT. Tracing (Micrometer → Brave → Zipkin) is disabled by default and its export bridge is present only in the example applications.
 
 Beyond the standard endpoints, the signals that matter operationally in this platform are **consumer lag** on the broker and **queue depth** on the per-application destinations — the read side is a projection of the event stream, and a stalled reader degrades visibility, not process execution.
 
@@ -41,7 +41,7 @@ These are property-source defaults — any service can override them in its own 
 ### What a deployed service exposes by default
 
 - **`GET /actuator/health`** — reachable **without a token**: the platform's security chain explicitly excludes `/actuator/health/**` from its authenticated actuator rule, so load-balancer and Kubernetes probes work unauthenticated. Without a token you get the overall status (`"UP"` / `"DOWN"`); with a valid `ACTIVITI_ADMIN` JWT you get the per-indicator details.
-- **`GET /actuator/info`** — also unauthenticated; the standard Spring Boot info payload (empty unless you add `info.*` properties or info contributors).
+- **`GET /actuator/info`** — exposed but **not** unauthenticated: the security chain excludes only `/actuator/health/**` from its authenticated actuator rule, so an unauthenticated call returns `401` (the starter's own `TestActuatorSecurityIT` pins this — 401 unauthenticated, 200 with a user). With a token you get the standard Spring Boot info payload (empty unless you add `info.*` properties or info contributors).
 - **Nothing else** by default. To expose more (say, `metrics`), extend `management.endpoints.web.exposure.include` on that service — and remember that any endpoint you add under `/actuator/**` requires an authenticated JWT (below).
 
 The health aggregation is the standard Spring Boot set, with two platform specifics:
@@ -58,7 +58,7 @@ The health aggregation is the standard Spring Boot set, with two platform specif
 The rule comes from `CommonSecurityAutoConfiguration` (in `activiti-cloud-services-common-security`, auto-configured for any web service that pulls in the platform's security modules):
 
 - `/actuator/**` → **authenticated** (OAuth2 JWT required)
-- **except** `/actuator/health/**` and `/actuator/info/**`, which are excluded from the authenticated matcher (the remainder of the chain is `permitAll`)
+- **except** `/actuator/health/**`, which is excluded from the authenticated matcher (the remainder of the chain is `permitAll`) — `/actuator/info` is **not** excluded and answers `401` without a token
 
 Which services the rule actually applies to depends on the classpath — the security auto-configuration is not on every starter:
 
@@ -74,7 +74,7 @@ Which services the rule actually applies to depends on the classpath — the sec
 | Identity adapter (example app) | yes |
 | Connector (`-connector`) | no — the starter has no security module |
 
-For the services with the rule, the practical result: **health and info are probe-able without credentials; any other actuator endpoint you enable (metrics, loggers, ...) answers 401/403 without a bearer token.** For services without the rule, actuator follows whatever security the application itself configures (none by default) — a consumer-only or messages service with extra endpoints exposed is effectively open, so keep them behind your network policy if you enable them.
+For the services with the rule, the practical result: **health is probe-able without credentials; `/actuator/info` and any other actuator endpoint you enable (metrics, loggers, ...) answer 401/403 without a bearer token.** For services without the rule, actuator follows whatever security the application itself configures (none by default) — a consumer-only or messages service with extra endpoints exposed is effectively open, so keep them behind your network policy if you enable them.
 
 ## Tracing
 

@@ -37,7 +37,7 @@ Event SubProcesses are **specialized subprocesses** that are triggered by events
 |------|--------------------------|----------|----------|
 | **Interrupting** | Error, message, or signal with `isInterrupting="true"` (default) on start event | Cancels parent activities | Exception handling |
 | **Non-Interrupting** | Error, message, or signal with `isInterrupting="false"` on start event | Runs parallel to parent | Logging, notifications |
-| **Error** | `<errorEventDefinition errorRef="..."/>` or `errorCode="..."` | Catches errors | Error recovery |
+| **Error** | `<errorEventDefinition errorRef="..."/>` (references a top-level `<error>` definition) | Catches errors | Error recovery |
 | **Message** | `<messageEventDefinition messageRef=""/>` | Waits for message | External triggers |
 | **Signal** | `<signalEventDefinition signalRef=""/>` | **Not supported** (see [section 5](#5-signal-event-subprocess-not-supported)) | — |
 
@@ -58,7 +58,7 @@ Cancels parent activities when triggered. By default, start events in event subp
   <!-- Interrupting event subprocess (default behavior) -->
   <subProcess id="errorHandler" triggeredByEvent="true">
     <startEvent id="errorStart" isInterrupting="true">
-      <errorEventDefinition errorCode="APP001"/>
+      <errorEventDefinition errorRef="ApplicationError"/>
     </startEvent>
     <userTask id="handleError" name="Handle Error"/>
     <endEvent id="errorEnd"/>
@@ -72,10 +72,21 @@ Cancels parent activities when triggered. By default, start events in event subp
 </process>
 ```
 
+**Error Definition:**
+```xml
+<definitions>
+  <error id="ApplicationError" name="Application Error" errorCode="APP001"/>
+
+  <!-- Process definition here -->
+</definitions>
+```
+
 **Behavior:**
-- When `task1` throws an error with `errorCode` `APP001`, the event subprocess triggers
+- When `task1` throws a `BpmnError` with error code `APP001` (the `errorCode` of the referenced `ApplicationError` definition), the event subprocess triggers
 - **Cancels** the "Risky Task"
 - Executes the error handling logic
+
+> **Note:** `errorEventDefinition` has no `errorCode` attribute — the parser reads only the (unqualified) `errorRef`, which references a top-level `<error>` definition carrying the code. An `errorEventDefinition` without `errorRef` is a **catch-all for `BpmnError` and explicitly mapped exceptions**, not for every unmapped Java exception.
 
 > **Note:** Timer start events are **not supported** on event subprocesses (see the `EventSubprocessValidator` note above). If you need a timeout on a main-process activity, use a boundary timer event on that activity instead.
 

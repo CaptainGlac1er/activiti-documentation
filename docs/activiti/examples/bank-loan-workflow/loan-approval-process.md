@@ -33,7 +33,7 @@ flowchart TD
     CommitteeGW -->|Rejected| RejectionEnd([End: Committee Rejection])
     CommitteeGW -->|Approved| CollateralGW{Collateral<br>Required?}
     CollateralGW -->|Yes| Collateral[Collateral Valuation<br>Call Activity]
-    Collateral --> RegSplit([Parallel Split])
+    Collateral --> RegSplit([Inclusive Split])
     CollateralGW -->|No| RegSplit
     RegSplit --> Hold[Waiting Regulatory Clearance<br>Signal]
     RegSplit --> Prepare[Prepare Disbursement]
@@ -629,17 +629,17 @@ public class KycScreeningService implements Connector {
 
 ---
 
-### Step 12: Parallel Split - Regulatory Clearance & Disbursement Preparation
+### Step 12: Inclusive Split - Regulatory Clearance & Disbursement Preparation
 
 **Element IDs:** `regulatorySplitGateway`, `regulatoryHoldEvent`, `prepareDisbursementTask`
 
 ```xml
-<bpmn:parallelGateway id="regulatorySplitGateway" name="">
+<bpmn:inclusiveGateway id="regulatorySplitGateway" name="">
   <bpmn:incoming>flowToRegulatorySplit</bpmn:incoming>
   <bpmn:incoming>flowToRegulatorySplitNoCollateral</bpmn:incoming>
   <bpmn:outgoing>flowToRegulatoryHold</bpmn:outgoing>
   <bpmn:outgoing>flowToPrepareDisbursement</bpmn:outgoing>
-</bpmn:parallelGateway>
+</bpmn:inclusiveGateway>
 
 <bpmn:intermediateCatchEvent id="regulatoryHoldEvent"
                              name="Awaiting Regulatory Clearance">
@@ -666,7 +666,7 @@ public class KycScreeningService implements Connector {
 
 **Key Features:**
 
-1. **Intermediate catching signal event** - An interrupting wait. The branch stops here until the signal is sent. Note the parallel split's *two* incoming flows: loans with and without collateral both converge on this split.
+1. **Intermediate catching signal event** - An interrupting wait. The branch stops here until the signal is sent. Note the split's *two* incoming flows: loans with and without collateral each converge here, but the two are mutually exclusive — only one can ever fire — which is exactly why the split is an **inclusive** gateway rather than a parallel one.
 
 2. **Why a signal (not a message)?**
    - A signal is broadcast and matched **by name only** - it models "the regulator cleared this product class" rather than "this specific application was cleared"
@@ -800,7 +800,8 @@ Note the three **literal** inputs (`"type": "value"`): the post-disbursement act
 | **Call Activities** | 2 |
 | **Embedded Sub-Processes** | 1 |
 | **Exclusive Gateways** | 6 |
-| **Parallel Gateways** | 2 |
+| **Parallel Gateways** | 1 |
+| **Inclusive Gateways** | 1 |
 | **Boundary Events** | 3 (1 timer, 1 error, 1 non-cancelling message) |
 | **Intermediate Events** | 1 (signal) |
 | **Sequence Flows** | 35 |

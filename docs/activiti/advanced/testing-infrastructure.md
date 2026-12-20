@@ -674,8 +674,9 @@ Register the profiler as a process engine configurator:
 Or programmatically:
 
 ```java
-ProcessEngineConfigurationImpl config = new ProcessEngineConfigurationImpl();
-config.getConfigurators().add(ActivitiProfiler.getInstance());
+ProcessEngineConfigurationImpl config = (ProcessEngineConfigurationImpl) ProcessEngineConfiguration
+    .createStandaloneInMemProcessEngineConfiguration();
+config.addConfigurator(ActivitiProfiler.getInstance());
 ```
 
 ### Usage
